@@ -2658,7 +2658,7 @@ Jawaban: B"></textarea>
   <script src="js/auth.js?v=91"></script>
   <script src="js/excel-helpers.js?v=91"></script>
   <script src="js/templates.js?v=91"></script>
-  <script src="js/admin.js?v=92"></script>
+  <script src="js/admin.js?v=91"></script>
   <script>
     // Dark mode logic
     const themeToggleBtn = document.getElementById('theme-toggle-admin');
@@ -2679,131 +2679,6 @@ Jawaban: B"></textarea>
       }
     });
   </script>
-
-  <!-- ============================================================ -->
-  <!-- MODAL: ATUR JADWAL UJIAN PER MAPEL (MASSAL)                  -->
-  <!-- Dibuka dari Monitoring Kesiapan → klik tombol 📅 Jadwal       -->
-  <!-- ============================================================ -->
-  <div class="modal fade" id="jadwalMapelModal" tabindex="-1" aria-labelledby="jadwalMapelModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-      <div class="modal-content glass-card border-0">
-        <div class="modal-header border-0 pb-2">
-          <div>
-            <h5 class="modal-title fw-bold mb-0" id="jadwalMapelModalTitle">
-              <i class="bi bi-calendar-week-fill text-primary me-2"></i>Atur Jadwal Ujian per Mapel
-            </h5>
-            <p class="text-muted small mb-0 mt-1" id="jadwal-mapel-subtitle">
-              Set hari &amp; jam sekaligus untuk semua paket soal mapel ini
-            </p>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body pt-1">
-
-          <!-- Info mapel target & pilih cakupan tingkat -->
-          <div class="alert alert-primary border-primary-subtle py-2 px-3 small mb-3" id="jadwal-mapel-info-box">
-            <div class="d-flex align-items-start gap-2">
-              <i class="bi bi-info-circle-fill fs-5 text-primary mt-1"></i>
-              <div class="flex-grow-1">
-                <div id="jadwal-mapel-info-text">Jadwal akan diterapkan ke semua paket soal mapel ini dan otomatis tersinkron ke Bank Soal.</div>
-                <div class="d-flex flex-wrap align-items-center gap-2 mt-2" id="jadwal-scope-selector-wrap">
-                  <span class="fw-semibold text-dark">Cakupan Tingkat:</span>
-                  <div class="btn-group btn-group-sm" role="group">
-                    <input type="radio" class="btn-check" name="rad-jadwal-scope" id="rad-jadwal-scope-grade" value="grade" checked onchange="setJadwalMapelScope('grade')">
-                    <label class="btn btn-outline-primary fw-semibold" for="rad-jadwal-scope-grade" id="lbl-jadwal-scope-grade">Tingkat X Saja</label>
-
-                    <input type="radio" class="btn-check" name="rad-jadwal-scope" id="rad-jadwal-scope-all" value="all" onchange="setJadwalMapelScope('all')">
-                    <label class="btn btn-outline-primary fw-semibold" for="rad-jadwal-scope-all" id="lbl-jadwal-scope-all">Semua Tingkat</label>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Form jadwal -->
-          <form id="form-jadwal-mapel" onsubmit="event.preventDefault(); simpanJadwalMapel();">
-            <div class="row g-3 mb-2">
-              <div class="col-md-6">
-                <label class="form-label fw-semibold small"><i class="bi bi-calendar-event me-1 text-success"></i>Tanggal &amp; Jam Mulai</label>
-                <input type="datetime-local" class="form-control" id="jadwal-mapel-mulai" oninput="updateJadwalPreviewText()" required>
-                <div class="form-text">Waktu ujian mulai bisa diakses peserta</div>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold small"><i class="bi bi-calendar-x me-1 text-danger"></i>Tanggal &amp; Jam Selesai</label>
-                <input type="datetime-local" class="form-control" id="jadwal-mapel-selesai" oninput="updateJadwalPreviewText()" required>
-                <div class="form-text">Waktu akses ujian ditutup otomatis</div>
-              </div>
-            </div>
-
-            <!-- Pratinjau Hari & Jam Bahasa Indonesia -->
-            <div id="jadwal-mapel-preview-badge" class="alert alert-light border py-1 px-3 small mb-3 text-dark">
-              <i class="bi bi-clock-history text-primary me-1"></i> Pilih hari dan jam ujian di bawah atau isi langsung di atas.
-            </div>
-
-            <!-- Tombol preset hari cepat -->
-            <div class="mb-3">
-              <label class="form-label fw-semibold small mb-1"><i class="bi bi-calendar-day me-1 text-success"></i>Pilih Hari Cepat (Tanggal Ujian)</label>
-              <div class="d-flex flex-wrap gap-1" id="jadwal-preset-buttons">
-                <!-- Diisi JS secara dinamis (H+0 s/d H+6) -->
-              </div>
-            </div>
-
-            <!-- Tombol preset jam / sesi & durasi cepat -->
-            <div class="row g-2 mb-3">
-              <div class="col-md-8">
-                <label class="form-label fw-semibold small mb-1"><i class="bi bi-alarm me-1 text-primary"></i>Pilih Jam / Sesi Cepat</label>
-                <div class="d-flex flex-wrap gap-1">
-                  <button type="button" class="btn btn-sm btn-outline-primary" style="font-size: 0.74rem;" onclick="applyJadwalJamPreset('07:30', '09:00')">Sesi 1 (07:30-09:00)</button>
-                  <button type="button" class="btn btn-sm btn-outline-primary" style="font-size: 0.74rem;" onclick="applyJadwalJamPreset('09:30', '11:00')">Sesi 2 (09:30-11:00)</button>
-                  <button type="button" class="btn btn-sm btn-outline-primary" style="font-size: 0.74rem;" onclick="applyJadwalJamPreset('11:30', '13:00')">Sesi 3 (11:30-13:00)</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary" style="font-size: 0.74rem;" onclick="applyJadwalJamPreset('07:30', '12:00')">07:30-12:00</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary" style="font-size: 0.74rem;" onclick="applyJadwalJamPreset('07:00', '17:00')">Seharian (07:00-17:00)</button>
-                </div>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label fw-semibold small mb-1"><i class="bi bi-hourglass-split me-1 text-warning"></i>Durasi dari Jam Mulai</label>
-                <div class="d-flex flex-wrap gap-1">
-                  <button type="button" class="btn btn-sm btn-outline-dark" style="font-size: 0.74rem;" onclick="applyJadwalDurasiPreset(60)">+60 mnt</button>
-                  <button type="button" class="btn btn-sm btn-outline-dark" style="font-size: 0.74rem;" onclick="applyJadwalDurasiPreset(90)">+90 mnt</button>
-                  <button type="button" class="btn btn-sm btn-outline-dark" style="font-size: 0.74rem;" onclick="applyJadwalDurasiPreset(120)">+120 mnt</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Daftar paket yang akan terdampak -->
-            <div class="mb-2">
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
-                <label class="form-label fw-semibold small mb-0">
-                  <i class="bi bi-collection-fill me-1 text-info"></i>Paket Soal yang Akan Dijadwalkan
-                  <span class="badge bg-primary rounded-pill ms-1" id="jadwal-paket-selected-count">0 dipilih</span>
-                </label>
-                <div class="btn-group btn-group-sm">
-                  <button type="button" class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" onclick="toggleJadwalPaketCheckAll('all')">Pilih Semua</button>
-                  <button type="button" class="btn btn-outline-warning text-dark py-0 px-2" style="font-size: 0.72rem;" onclick="toggleJadwalPaketCheckAll('empty')">Belum Berjadwal Saja</button>
-                  <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size: 0.72rem;" onclick="toggleJadwalPaketCheckAll('none')">Kosongkan</button>
-                </div>
-              </div>
-              <div id="jadwal-mapel-paket-list" class="border rounded p-2 bg-light" style="max-height: 210px; overflow-y: auto; font-size: 0.82rem;">
-                <!-- Diisi JS -->
-              </div>
-            </div>
-          </form>
-        </div>
-        <div class="modal-footer border-0 pt-0 d-flex flex-wrap gap-2 justify-content-between">
-          <button type="button" class="btn btn-outline-danger btn-sm" id="btn-hapus-jadwal-mapel" onclick="hapusJadwalMapel()">
-            <i class="bi bi-trash me-1"></i>Hapus Jadwal Paket Terpilih
-          </button>
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-            <button type="button" class="btn btn-primary px-4 fw-semibold" id="btn-simpan-jadwal-mapel" onclick="simpanJadwalMapel()">
-              <i class="bi bi-check-circle me-1"></i>Simpan Jadwal ke Bank Soal
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
 </body>
 
 </html>

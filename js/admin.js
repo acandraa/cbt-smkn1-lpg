@@ -13,7 +13,6 @@ let guruFormModalInstance = null;
 let penugasanGuruModalInstance = null;
 let pengawasFormModalInstance = null;
 let importWordModalInstance = null;
-let jadwalMapelModalInstance = null;
 let wordImportedDataCache = [];
 let aiGeneratedQuestions = [];
 
@@ -61,8 +60,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (pengawasModalEl) pengawasFormModalInstance = new bootstrap.Modal(pengawasModalEl);
   const wordModalEl = document.getElementById('importWordModal');
   if (wordModalEl) importWordModalInstance = new bootstrap.Modal(wordModalEl);
-  const jadwalMapelEl = document.getElementById('jadwalMapelModal');
-  if (jadwalMapelEl) jadwalMapelModalInstance = new bootstrap.Modal(jadwalMapelEl);
   initWordDropZone();
 
   // Form Handlers
@@ -11565,9 +11562,6 @@ function buildKesiapanKelasAnalysis() {
           soalCount: bestPk ? bestPk.soalCount : 0,
           paketId: bestPk ? bestPk.pk.id : null,
           paketName: bestPk ? bestPk.pk.nama_paket : '',
-          paketIds: matchedPakets.map(x => String(x.pk.id)),
-          jadwalMulai: bestPk ? (bestPk.pk.jadwal_mulai || null) : null,
-          jadwalSelesai: bestPk ? (bestPk.pk.jadwal_selesai || null) : null,
           guruId: matchedAsg[0] ? matchedAsg[0].guruId : null,
           guruName: Array.from(uniqueGuruNames).join(', ') || '-'
         });
@@ -12038,24 +12032,6 @@ function renderKesiapanKelasMatrix() {
     }
   }
 
-  const allPksForMatrix = (allPaketUnfiltered && allPaketUnfiltered.length > 0) ? allPaketUnfiltered : (allPaket || []);
-  const paketByIdMatrix = new Map(allPksForMatrix.map(pk => [String(pk.id), pk]));
-  const formatShortCellSchedule = (mulaiIso, selesaiIso) => {
-    if (!mulaiIso) return '';
-    const d1 = new Date(mulaiIso);
-    if (isNaN(d1)) return '';
-    const tgl = d1.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-    const jam1 = d1.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    if (selesaiIso) {
-      const d2 = new Date(selesaiIso);
-      if (!isNaN(d2)) {
-        const jam2 = d2.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-        return `${tgl} ${jam1}-${jam2}`;
-      }
-    }
-    return `${tgl} ${jam1}`;
-  };
-
   // Render header matriks
   thead.innerHTML = `
     <tr>
@@ -12067,34 +12043,7 @@ function renderKesiapanKelasMatrix() {
           : (col.isCommon
             ? `<span class="badge bg-primary-subtle text-primary d-block mt-1" style="font-size: 0.6rem;">Umum${col.isCustom ? ' • Wajib' : ''}</span>`
             : `<span class="badge bg-info-subtle text-dark d-block mt-1" style="font-size: 0.6rem;">Kejuruan (${escapeHtml(Array.from(col.applicableJurNorms).join(', ').toUpperCase())})</span>`);
-
-        // Kumpulkan paket unik yang tampil di kolom ini (dari atas sampai bawah pada tingkat & filter jurusan saat ini)
-        const colPaketIdSet = new Set();
-        const colSourceRombels = visibleRombels.length > 0 ? visibleRombels : gradeData.rombels;
-        colSourceRombels.forEach(rr => {
-          const c = rr.cells.find(x => x.col.fam === col.fam);
-          if (c) {
-            if (Array.isArray(c.paketIds)) c.paketIds.forEach(pid => colPaketIdSet.add(String(pid)));
-            else if (c.paketId) colPaketIdSet.add(String(c.paketId));
-          }
-        });
-        const mapelPakets = Array.from(colPaketIdSet).map(pid => paketByIdMatrix.get(pid)).filter(Boolean);
-        const withSchedule = mapelPakets.filter(pk => pk.jadwal_mulai);
-        const sampleTime = withSchedule.length > 0 ? formatShortCellSchedule(withSchedule[0].jadwal_mulai, withSchedule[0].jadwal_selesai) : '';
-        const allSameTime = withSchedule.length > 0 && withSchedule.every(pk => pk.jadwal_mulai === withSchedule[0].jadwal_mulai);
-
-        const jadwalBadge = mapelPakets.length > 0
-          ? (withSchedule.length === mapelPakets.length
-            ? `<span class="badge bg-success-subtle text-success d-block mt-1 text-truncate" style="font-size:0.58rem; max-width:130px;" title="Semua ${mapelPakets.length} paket Tingkat ${escapeAttr(kesiapanSelectedTingkat)} sudah berjadwal (${escapeAttr(sampleTime)})"><i class="bi bi-clock-fill me-1"></i>${allSameTime && sampleTime ? escapeHtml(sampleTime) : `${withSchedule.length}/${mapelPakets.length} ✓`}</span>`
-            : (withSchedule.length > 0
-              ? `<span class="badge bg-warning-subtle text-warning-emphasis d-block mt-1" style="font-size:0.58rem;" title="${withSchedule.length} dari ${mapelPakets.length} paket Tingkat ${escapeAttr(kesiapanSelectedTingkat)} sudah berjadwal"><i class="bi bi-clock me-1"></i>${withSchedule.length}/${mapelPakets.length} terjadwal</span>`
-              : `<span class="badge bg-danger-subtle text-danger d-block mt-1" style="font-size:0.58rem;" title="Belum ada jadwal ujian"><i class="bi bi-clock me-1"></i>Belum dijadwal</span>`))
-          : `<span class="badge bg-light text-muted border d-block mt-1" style="font-size:0.58rem;">0 paket</span>`;
-
-        const jadwalBtn = mapelPakets.length > 0
-          ? `<button type="button" class="btn btn-outline-primary d-block mx-auto mt-1 py-0 px-2 fw-semibold" style="font-size:0.62rem; line-height:1.6; border-radius:99px;" onclick="openJadwalMapelModal('${escapeAttr(col.fam)}','${escapeAttr(col.label)}','${escapeAttr(kesiapanSelectedTingkat)}')" title="Atur jadwal hari &amp; jam sekaligus untuk semua paket ${escapeAttr(col.label)} (Tingkat ${escapeAttr(kesiapanSelectedTingkat)} / Semua)"><i class="bi bi-calendar-week me-1"></i>Atur Jadwal</button>`
-          : '';
-        return `<th class="text-center px-2 py-2 align-top" style="min-width: 126px; font-size: 0.76rem; line-height: 1.25;">${escapeHtml(col.label)}${typeBadge}${jadwalBadge}${jadwalBtn}</th>`;
+        return `<th class="text-center px-2 py-2" style="min-width: 118px; font-size: 0.76rem; line-height: 1.25;">${escapeHtml(col.label)}${typeBadge}</th>`;
       }).join('')}
     </tr>
   `;
@@ -12117,38 +12066,22 @@ function renderKesiapanKelasMatrix() {
         return `<td class="text-center text-muted bg-light-subtle" style="font-size: 0.72rem;" title="${cell.state === 'OPTIONAL' ? 'Mapel agama minoritas (opsional)' : 'Bukan mapel jurusan kelas ini'}">—</td>`;
       }
       if (cell.state === 'READY') {
-        const livePk = cell.paketId ? paketByIdMatrix.get(String(cell.paketId)) : null;
-        const jMulai = livePk ? livePk.jadwal_mulai : cell.jadwalMulai;
-        const jSelesai = livePk ? livePk.jadwal_selesai : cell.jadwalSelesai;
-        const schedTxt = formatShortCellSchedule(jMulai, jSelesai);
-        const schedLine = schedTxt
-          ? `<div class="text-primary fw-semibold text-truncate mx-auto" style="max-width: 118px; font-size: 0.6rem;"><i class="bi bi-calendar-check me-1"></i>${escapeHtml(schedTxt)}</div>`
-          : `<div class="text-danger-emphasis fst-italic" style="font-size: 0.59rem;"><i class="bi bi-clock me-1"></i>Blm jadwal</div>`;
         return `
           <td class="text-center p-1 bg-success-subtle kesiapan-cell-btn"
             onclick="${cell.paketId ? `openPaketFromKesiapan('${escapeAttr(cell.paketId)}')` : ''}"
-            title="Siap: ${escapeAttr(cell.paketName)} • Guru: ${escapeAttr(cell.guruName)} (${cell.soalCount} soal) • Jadwal: ${escapeAttr(schedTxt || 'Belum diatur')}. Klik untuk buka paket di Bank Soal.">
+            title="Siap: ${escapeAttr(cell.paketName)} • Guru: ${escapeAttr(cell.guruName)} (${cell.soalCount} soal). Klik untuk buka paket.">
             <div class="fw-bold text-success" style="font-size: 0.74rem;">✅ ${cell.soalCount} soal</div>
-            <div class="text-truncate text-muted mx-auto" style="max-width: 118px; font-size: 0.65rem;">${escapeHtml(cell.guruName)}</div>
-            ${schedLine}
+            <div class="text-truncate text-muted mx-auto" style="max-width: 110px; font-size: 0.65rem;">${escapeHtml(cell.guruName)}</div>
           </td>
         `;
       }
       if (cell.state === 'ZERO_SOAL') {
-        const livePk = cell.paketId ? paketByIdMatrix.get(String(cell.paketId)) : null;
-        const jMulai = livePk ? livePk.jadwal_mulai : cell.jadwalMulai;
-        const jSelesai = livePk ? livePk.jadwal_selesai : cell.jadwalSelesai;
-        const schedTxt = formatShortCellSchedule(jMulai, jSelesai);
-        const schedLine = schedTxt
-          ? `<div class="text-primary fw-semibold text-truncate mx-auto" style="max-width: 118px; font-size: 0.6rem;"><i class="bi bi-calendar-check me-1"></i>${escapeHtml(schedTxt)}</div>`
-          : `<div class="text-muted fst-italic" style="font-size: 0.59rem;"><i class="bi bi-clock me-1"></i>Blm jadwal</div>`;
         return `
           <td class="text-center p-1 bg-warning-subtle kesiapan-cell-btn"
             onclick="${cell.paketId ? `openPaketFromKesiapan('${escapeAttr(cell.paketId)}')` : ''}"
-            title="Paket ada tapi masih 0 soal • Guru: ${escapeAttr(cell.guruName)} • Jadwal: ${escapeAttr(schedTxt || 'Belum diatur')}. Klik untuk buka paket.">
+            title="Paket ada tapi masih 0 soal • Guru: ${escapeAttr(cell.guruName)}. Klik untuk buka paket.">
             <div class="fw-bold text-warning-emphasis" style="font-size: 0.74rem;">⚠️ 0 soal</div>
-            <div class="text-truncate text-dark mx-auto" style="max-width: 118px; font-size: 0.65rem;">${escapeHtml(cell.guruName)}</div>
-            ${schedLine}
+            <div class="text-truncate text-dark mx-auto" style="max-width: 110px; font-size: 0.65rem;">${escapeHtml(cell.guruName)}</div>
           </td>
         `;
       }
@@ -12273,6 +12206,105 @@ async function copyKesiapanWaRecap(mode = 'auto') {
         const det = [];
         if (rr.missingList.length > 0) det.push(`❌ Belum ada mapel: ${rr.missingList.join(', ')}`);
         if (rr.noPaketList.length > 0) det.push(`🟠 Belum ada paket: ${rr.noPaketList.map(x => x.label).join(', ')}`);
+        if (rr.zeroList.length > 0) det.push(`⚠️ 0 soal: ${rr.zeroList.map(x => `${x.label} (${x.guru})`).join(', ')}`);
+        if (rr.conflictList.length > 0) det.push(`🔥 Ganda: ${rr.conflictList.map(x => x.label).join(', ')}`);
+        text += `• *${rr.rombel.nama}*: ${det.join(' | ')}\n`;
+      });
+      text += `\n`;
+    });
+
+    if (!anyProblem) {
+      text += `\n🎉 *Semua kelas X, XI, dan XII sudah mendapatkan seluruh paket ujian dan soal siap!*`;
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(text);
+    Swal.fire({
+      icon: 'success',
+      title: 'Rekap WA Berhasil Disalin!',
+      text: 'Silakan langsung Paste (Ctrl+V) di Grup WhatsApp Guru / Panitia.',
+      timer: 2200,
+      showConfirmButton: false
+    });
+  } catch (err) {
+    // Fallback textarea copy
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    Swal.fire({
+      icon: 'success',
+      title: 'Rekap WA Disalin!',
+      text: 'Silakan tempel di WhatsApp.',
+      timer: 2000,
+      showConfirmButton: false
+    });
+  }
+}
+
+function exportKesiapanExcel() {
+  if (!kesiapanLastSnapshot) {
+    Swal.fire('Data Belum Siap', 'Silakan tunggu atau klik "Refresh & Hitung Soal" terlebih dahulu.', 'info');
+    return;
+  }
+  if (typeof XLSX === 'undefined') {
+    Swal.fire('Library Excel Belum Siap', 'SheetJS (XLSX) belum termuat di halaman.', 'error');
+    return;
+  }
+
+  const wb = XLSX.utils.book_new();
+  const statusLabelMap = {
+    NO_MAPEL: 'Belum Atur Mapel',
+    NO_PAKET: 'Belum Ada Paket Soal',
+    ZERO_SOAL: 'Soal Masih 0 / Belum Lengkap',
+    READY: 'Siap Ujian'
+  };
+
+  // Sheet 1: Kesiapan Guru
+  const guruSheetData = [
+    ['No', 'Nama Lengkap Guru', 'Username', 'Status Kesiapan', 'Penugasan Mapel', 'Jumlah Paket', 'Paket Terisi Soal', 'Paket Masih 0 Soal', 'Total Butir Soal', 'Rincian Paket']
+  ];
+  kesiapanLastSnapshot.guruRows.forEach((r, idx) => {
+    const mapelTxt = r.penugasan.length > 0
+      ? r.penugasan.map(p => `${p.mapel} (${p.tingkat || 'Semua'})`).join('; ')
+      : (r.legacyMapelStr || '-');
+    const paketTxt = r.pakets.map(p => `${getCleanPaketName(p.nama_paket, p.kelas, p.jurusan)} [${getPaketSoalCountSafe(p)} soal]`).join('; ') || '-';
+    guruSheetData.push([
+      idx + 1,
+      r.nama,
+      r.username,
+      statusLabelMap[r.status] || r.status,
+      mapelTxt,
+      r.pakets.length,
+      r.filledPakets.length,
+      r.emptyPakets.length,
+      r.totalSoal,
+      paketTxt
+    ]);
+  });
+  const wsGuru = XLSX.utils.aoa_to_sheet(guruSheetData);
+  XLSX.utils.book_append_sheet(wb, wsGuru, 'Kesiapan Guru');
+
+  // Sheet 2..4: Matriks per Tingkat (X, XI, XII)
+  ['X', 'XI', 'XII'].forEach(g => {
+    const gd = kesiapanLastSnapshot.kelasByGrade[g];
+    if (!gd || gd.rombels.length === 0) return;
+
+    const header = ['Kelas / Rombel', 'Jurusan', 'Jml Siswa', 'Siap/Target', ...gd.columns.map(c => c.label)];
+    const aoa = [header];
+
+    gd.rombels.forEach(rr => {
+      const row = [
+        rr.rombel.nama,
+        rr.rombel.jurusan,
+        rr.rombel.siswaCount,
+        `${rr.readyCount}/${rr.requiredCount}`
+      ];
+      rr.cells.forEach(cell => {
+        if (cell.state === 'NA' || cell.state === 'OPTIONAL') row.push('-');
         else if (cell.state === 'READY') row.push(`SIAP (${cell.soalCount} soal - ${cell.guruName})`);
         else if (cell.state === 'ZERO_SOAL') row.push(`0 SOAL (${cell.guruName})`);
         else if (cell.state === 'NO_PAKET') row.push(`BELUM ADA PAKET (${cell.guruName})`);
@@ -12960,518 +12992,3 @@ window.generatePengawasAutoByKelas = generatePengawasAutoByKelas;
 window.copyPortalPengawasUrl = copyPortalPengawasUrl;
 window.copySinglePengawasWA = copySinglePengawasWA;
 window.cetakKartuPengawasRuang = cetakKartuPengawasRuang;
-
-// =============================================================
-// FITUR JADWAL MAPEL MASSAL (atur jadwal ujian per mapel sekaligus)
-// Dibuka dari Monitoring Kesiapan → tombol Atur Jadwal di header kolom mapel
-// =============================================================
-
-let _jadwalMapelCurrentFam = '';
-let _jadwalMapelCurrentLabel = '';
-let _jadwalMapelActiveGrade = '';
-let _jadwalMapelScope = 'grade'; // 'grade' | 'all'
-let _jadwalMapelAllPakets = [];
-let _jadwalMapelGradePakets = [];
-let _jadwalMapelCurrentPakets = [];
-
-function _toLocalDateStr(d) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function _toLocalDatetimeInput(isoOrDate) {
-  if (!isoOrDate) return '';
-  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
-  if (isNaN(d)) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/**
- * Kumpulkan paket untuk satu mapel family, terbagi atas semua tingkat & tingkat matriks aktif.
- */
-function _collectJadwalMapelPakets(mapelFam, targetTingkat) {
-  const allPks = (allPaketUnfiltered && allPaketUnfiltered.length > 0) ? allPaketUnfiltered : (allPaket || []);
-  const allMatching = allPks.filter(pk => {
-    if (!pk || !pk.nama_paket) return false;
-    const pBase = (getCleanPaketName(pk.nama_paket, pk.kelas, pk.jurusan).split(' - ')[0] || pk.nama_paket || '').split(' (')[0].trim();
-    const fam = (typeof normalizeMapelFamily === 'function') ? normalizeMapelFamily(pBase) : pBase.toLowerCase();
-    return fam === mapelFam;
-  });
-
-  if (!targetTingkat || !kesiapanLastSnapshot || !kesiapanLastSnapshot.kelasByGrade?.[targetTingkat]) {
-    return { allMatching, gradeMatching: allMatching };
-  }
-
-  const gradeData = kesiapanLastSnapshot.kelasByGrade[targetTingkat];
-  const selJur = (document.getElementById('kesiapan-kelas-jurusan')?.value || '').toUpperCase().trim();
-  const selJurNorm = selJur ? normalizeJurAlias(selJur) : '';
-  const sourceRombels = (gradeData.rombels || []).filter(rr => !selJurNorm || rr.rombel.jurNorm === selJurNorm);
-
-  // Cocokkan persis seperti sel matriks dari atas sampai bawah
-  const gradeIdSet = new Set();
-  sourceRombels.forEach(rr => {
-    const cell = (rr.cells || []).find(c => c.col.fam === mapelFam);
-    if (cell) {
-      if (Array.isArray(cell.paketIds)) cell.paketIds.forEach(pid => gradeIdSet.add(String(pid)));
-      else if (cell.paketId) gradeIdSet.add(String(cell.paketId));
-    }
-  });
-
-  const gradeMatching = allMatching.filter(pk => {
-    if (gradeIdSet.has(String(pk.id))) return true;
-    return sourceRombels.some(rr =>
-      checkKelasMatch(pk.kelas, rr.rombel.nama).match && hasJurusanOverlap(pk.jurusan, rr.rombel.jurusan)
-    );
-  });
-
-  return {
-    allMatching,
-    gradeMatching: gradeMatching.length > 0 ? gradeMatching : allMatching
-  };
-}
-
-/**
- * Buka modal atur jadwal massal untuk satu mapel (family).
- * Dipanggil dari header kolom matriks kesiapan.
- * @param {string} mapelFam      - Normalized mapel family key
- * @param {string} mapelLabel    - Display label (mis. "Matematika")
- * @param {string} targetTingkat - Tingkat yang sedang dibuka di matriks ('X', 'XI', 'XII')
- */
-function openJadwalMapelModal(mapelFam, mapelLabel, targetTingkat = '') {
-  if (!mapelFam) return;
-  _jadwalMapelCurrentFam = mapelFam;
-  _jadwalMapelCurrentLabel = mapelLabel;
-  _jadwalMapelActiveGrade = targetTingkat || kesiapanSelectedTingkat || 'X';
-
-  const { allMatching, gradeMatching } = _collectJadwalMapelPakets(mapelFam, _jadwalMapelActiveGrade);
-  _jadwalMapelAllPakets = allMatching;
-  _jadwalMapelGradePakets = gradeMatching;
-  _jadwalMapelScope = (gradeMatching.length > 0 && gradeMatching.length < allMatching.length) ? 'grade' : 'all';
-
-  const scopeWrap = document.getElementById('jadwal-scope-selector-wrap');
-  const lblGrade = document.getElementById('lbl-jadwal-scope-grade');
-  const lblAll = document.getElementById('lbl-jadwal-scope-all');
-  const radGrade = document.getElementById('rad-jadwal-scope-grade');
-  const radAll = document.getElementById('rad-jadwal-scope-all');
-
-  if (lblGrade) lblGrade.textContent = `Tingkat ${_jadwalMapelActiveGrade} (${gradeMatching.length} paket)`;
-  if (lblAll) lblAll.textContent = `Semua Tingkat (${allMatching.length} paket)`;
-  if (scopeWrap) scopeWrap.classList.toggle('d-none', gradeMatching.length === allMatching.length);
-  if (radGrade) radGrade.checked = (_jadwalMapelScope === 'grade');
-  if (radAll) radAll.checked = (_jadwalMapelScope === 'all');
-
-  _jadwalMapelCurrentPakets = _jadwalMapelScope === 'grade' ? _jadwalMapelGradePakets : _jadwalMapelAllPakets;
-
-  // Update UI modal
-  const titleEl = document.getElementById('jadwalMapelModalTitle');
-  if (titleEl) titleEl.innerHTML = `<i class="bi bi-calendar-week-fill text-primary me-2"></i>Atur Jadwal — <span class="text-primary">${escapeHtml(mapelLabel)}</span>`;
-
-  _syncJadwalHeaderInfo();
-
-  // Pre-fill jadwal dari paket pertama yang sudah punya jadwal (atau default hari ini 07:30-09:00)
-  const firstWithSchedule = _jadwalMapelCurrentPakets.find(pk => pk.jadwal_mulai) || _jadwalMapelAllPakets.find(pk => pk.jadwal_mulai);
-  const mulaiEl = document.getElementById('jadwal-mapel-mulai');
-  const selesaiEl = document.getElementById('jadwal-mapel-selesai');
-  if (firstWithSchedule) {
-    if (mulaiEl) mulaiEl.value = _toLocalDatetimeInput(firstWithSchedule.jadwal_mulai);
-    if (selesaiEl) selesaiEl.value = _toLocalDatetimeInput(firstWithSchedule.jadwal_selesai);
-  } else {
-    const todayStr = _toLocalDateStr(new Date());
-    if (mulaiEl) mulaiEl.value = `${todayStr}T07:30`;
-    if (selesaiEl) selesaiEl.value = `${todayStr}T09:00`;
-  }
-
-  _renderJadwalPresetButtons();
-  _renderJadwalPaketList();
-  updateJadwalPreviewText();
-
-  if (jadwalMapelModalInstance) jadwalMapelModalInstance.show();
-}
-
-function _syncJadwalHeaderInfo() {
-  const scopeLabel = _jadwalMapelScope === 'grade' ? `Tingkat ${_jadwalMapelActiveGrade}` : 'Semua Tingkat';
-  const subtitleEl = document.getElementById('jadwal-mapel-subtitle');
-  if (subtitleEl) subtitleEl.textContent = `Set hari & jam untuk ${_jadwalMapelCurrentPakets.length} paket mapel ${_jadwalMapelCurrentLabel} (${scopeLabel}) — otomatis tersinkron ke Bank Soal`;
-
-  const infoEl = document.getElementById('jadwal-mapel-info-text');
-  if (infoEl) {
-    infoEl.innerHTML = `Menampilkan <strong>${_jadwalMapelCurrentPakets.length} paket soal</strong> mapel <strong>${escapeHtml(_jadwalMapelCurrentLabel)}</strong> (${escapeHtml(scopeLabel)}). Saat disimpan, jadwal hari &amp; jam di <strong>Bank Soal</strong> langsung terisi otomatis.`;
-  }
-}
-
-function setJadwalMapelScope(scope) {
-  _jadwalMapelScope = scope === 'all' ? 'all' : 'grade';
-  _jadwalMapelCurrentPakets = _jadwalMapelScope === 'grade' ? _jadwalMapelGradePakets : _jadwalMapelAllPakets;
-  _syncJadwalHeaderInfo();
-  _renderJadwalPaketList();
-}
-
-function _renderJadwalPresetButtons() {
-  const container = document.getElementById('jadwal-preset-buttons');
-  if (!container) return;
-
-  const now = new Date();
-  const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
-
-  const presets = [];
-  for (let i = 0; i <= 6; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    const label = i === 0 ? 'Hari Ini' : (i === 1 ? 'Besok' : days[d.getDay()]);
-    const dateStr = `${d.getDate()} ${months[d.getMonth()]}`;
-    const localIsoDate = _toLocalDateStr(d);
-    presets.push({ label, dateStr, localIsoDate });
-  }
-
-  container.innerHTML = presets.map((p, idx) => `
-    <button type="button"
-      class="btn btn-sm btn-outline-${idx === 0 ? 'success' : (idx === 1 ? 'primary' : 'secondary')} px-2 py-1"
-      style="font-size: 0.76rem; line-height: 1.2;"
-      onclick="applyJadwalPreset('${p.localIsoDate}')"
-      title="Set tanggal ke ${p.label}, ${p.dateStr}">
-      <div class="fw-semibold"><i class="bi bi-calendar-check me-1"></i>${p.label}</div>
-      <small>${p.dateStr}</small>
-    </button>
-  `).join('');
-}
-
-/**
- * Terapkan preset tanggal: ubah tanggal saja dan pertahankan jam jika sudah diisi (default 07:30-09:00)
- */
-function applyJadwalPreset(dateStr) {
-  const mulaiEl = document.getElementById('jadwal-mapel-mulai');
-  const selesaiEl = document.getElementById('jadwal-mapel-selesai');
-  const curStartTime = (mulaiEl?.value && mulaiEl.value.includes('T')) ? mulaiEl.value.split('T')[1] : '07:30';
-  const curEndTime = (selesaiEl?.value && selesaiEl.value.includes('T')) ? selesaiEl.value.split('T')[1] : '09:00';
-  if (mulaiEl) mulaiEl.value = `${dateStr}T${curStartTime}`;
-  if (selesaiEl) selesaiEl.value = `${dateStr}T${curEndTime}`;
-  updateJadwalPreviewText();
-}
-
-/**
- * Terapkan preset jam mulai & selesai (pertahankan tanggal yang sedang dipilih, atau hari ini)
- */
-function applyJadwalJamPreset(startTime, endTime) {
-  const mulaiEl = document.getElementById('jadwal-mapel-mulai');
-  const selesaiEl = document.getElementById('jadwal-mapel-selesai');
-  const todayStr = _toLocalDateStr(new Date());
-  const startDate = (mulaiEl?.value && mulaiEl.value.includes('T')) ? mulaiEl.value.split('T')[0] : todayStr;
-  if (mulaiEl) mulaiEl.value = `${startDate}T${startTime}`;
-  if (selesaiEl) selesaiEl.value = `${startDate}T${endTime}`;
-  updateJadwalPreviewText();
-}
-
-/**
- * Hitung jam selesai otomatis berdasarkan Jam Mulai + durasi menit
- */
-function applyJadwalDurasiPreset(minutes) {
-  const mulaiEl = document.getElementById('jadwal-mapel-mulai');
-  const selesaiEl = document.getElementById('jadwal-mapel-selesai');
-  if (!mulaiEl || !selesaiEl) return;
-  let startD = mulaiEl.value ? new Date(mulaiEl.value) : new Date();
-  if (isNaN(startD)) startD = new Date();
-  if (!mulaiEl.value) {
-    startD.setHours(7, 30, 0, 0);
-    mulaiEl.value = _toLocalDatetimeInput(startD);
-  }
-  const endD = new Date(startD.getTime() + minutes * 60000);
-  selesaiEl.value = _toLocalDatetimeInput(endD);
-  updateJadwalPreviewText();
-}
-
-function updateJadwalPreviewText() {
-  const box = document.getElementById('jadwal-mapel-preview-badge');
-  if (!box) return;
-  const mulaiVal = document.getElementById('jadwal-mapel-mulai')?.value;
-  const selesaiVal = document.getElementById('jadwal-mapel-selesai')?.value;
-  if (!mulaiVal || !selesaiVal) {
-    box.className = 'alert alert-light border py-1 px-3 small mb-3 text-muted';
-    box.innerHTML = `<i class="bi bi-clock-history text-primary me-1"></i> Pilih hari dan jam ujian di bawah atau isi langsung di atas.`;
-    return;
-  }
-  const d1 = new Date(mulaiVal);
-  const d2 = new Date(selesaiVal);
-  if (isNaN(d1) || isNaN(d2)) return;
-
-  if (d1 >= d2) {
-    box.className = 'alert alert-danger border-danger-subtle py-1 px-3 small mb-3 text-danger fw-semibold';
-    box.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> Jam Selesai harus lebih besar dari Jam Mulai!`;
-    return;
-  }
-
-  const diffMin = Math.round((d2 - d1) / 60000);
-  const f1 = d1.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-  const t1 = d1.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  const f2 = d2.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-  const t2 = d2.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  const rangeStr = (f1 === f2) ? `${f1} • ${t1} – ${t2}` : `${f1} ${t1} s/d ${f2} ${t2}`;
-
-  box.className = 'alert alert-success border-success-subtle py-1 px-3 small mb-3 text-success-emphasis';
-  box.innerHTML = `<i class="bi bi-calendar-check-fill text-success me-1"></i><strong>Jadwal Dipilih:</strong> ${escapeHtml(rangeStr)} <span class="badge bg-success ms-1">${diffMin} menit</span>`;
-}
-
-function _renderJadwalPaketList() {
-  const container = document.getElementById('jadwal-mapel-paket-list');
-  if (!container) return;
-
-  if (_jadwalMapelCurrentPakets.length === 0) {
-    container.innerHTML = `<span class="text-muted fst-italic">Tidak ada paket soal ditemukan untuk mapel ini.</span>`;
-    onJadwalPaketCheckChange();
-    return;
-  }
-
-  container.innerHTML = _jadwalMapelCurrentPakets.map((pk, idx) => {
-    const pName = getCleanPaketName(pk.nama_paket, pk.kelas, pk.jurusan);
-    const sc = typeof getPaketSoalCountSafe === 'function' ? getPaketSoalCountSafe(pk) : (pk.total_soal || 0);
-    const hasJadwal = Boolean(pk.jadwal_mulai);
-    const jadwalInfo = hasJadwal
-      ? `<span class="text-success ms-auto text-nowrap" style="font-size:0.74rem;"><i class="bi bi-clock-fill me-1"></i>${new Date(pk.jadwal_mulai).toLocaleDateString('id-ID', {day:'2-digit', month:'short'})} ${new Date(pk.jadwal_mulai).toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'})}${pk.jadwal_selesai ? `–${new Date(pk.jadwal_selesai).toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'})}` : ''}</span>`
-      : `<span class="text-danger ms-auto fst-italic text-nowrap" style="font-size:0.74rem;">Belum dijadwal</span>`;
-    const soalBadge = sc > 0
-      ? `<span class="badge bg-success-subtle text-success border border-success-subtle">${sc} soal</span>`
-      : `<span class="badge bg-warning-subtle text-dark border border-warning-subtle">0 soal</span>`;
-    return `
-      <label class="d-flex align-items-center py-1 px-1 border-bottom rounded-1 bg-white mb-1" style="gap: 6px; cursor: pointer;" for="chk-jadwal-pk-${idx}">
-        <input type="checkbox" class="form-check-input mt-0 flex-shrink-0 chk-jadwal-paket" id="chk-jadwal-pk-${idx}" value="${escapeAttr(pk.id)}" checked onchange="onJadwalPaketCheckChange()">
-        <i class="bi bi-journal-text text-primary flex-shrink-0" style="font-size: 0.85rem;"></i>
-        <span class="fw-semibold text-truncate" style="max-width: 240px;" title="${escapeAttr(pName)}">${escapeHtml(pName)}</span>
-        ${soalBadge}
-        <span class="badge bg-light text-dark border text-truncate" style="max-width: 140px;" title="${escapeAttr(pk.kelas || 'Semua Kelas')}">${escapeHtml(pk.kelas || 'Semua Kelas')}</span>
-        ${jadwalInfo}
-      </label>`;
-  }).join('');
-
-  onJadwalPaketCheckChange();
-}
-
-function toggleJadwalPaketCheckAll(mode) {
-  const chks = document.querySelectorAll('.chk-jadwal-paket');
-  const pkMap = new Map(_jadwalMapelCurrentPakets.map(p => [String(p.id), p]));
-  chks.forEach(chk => {
-    if (mode === 'all') chk.checked = true;
-    else if (mode === 'none') chk.checked = false;
-    else if (mode === 'empty') {
-      const pk = pkMap.get(String(chk.value));
-      chk.checked = Boolean(pk && !pk.jadwal_mulai && !pk.jadwal_selesai);
-    }
-  });
-  onJadwalPaketCheckChange();
-}
-
-function onJadwalPaketCheckChange() {
-  const checkedCount = document.querySelectorAll('.chk-jadwal-paket:checked').length;
-  const countBadge = document.getElementById('jadwal-paket-selected-count');
-  if (countBadge) countBadge.textContent = `${checkedCount} dipilih`;
-  const saveBtn = document.getElementById('btn-simpan-jadwal-mapel');
-  if (saveBtn) {
-    saveBtn.innerHTML = `<i class="bi bi-check-circle me-1"></i>Simpan Jadwal (${checkedCount} Paket)`;
-  }
-}
-
-function _getSelectedJadwalPakets() {
-  const selectedIds = new Set(
-    Array.from(document.querySelectorAll('.chk-jadwal-paket:checked')).map(el => String(el.value))
-  );
-  return _jadwalMapelCurrentPakets.filter(pk => selectedIds.has(String(pk.id)));
-}
-
-function _syncUpdatedPaketScheduleInMemory(paketId, mulaiISO, selesaiISO) {
-  const pidStr = String(paketId);
-  [allPaketUnfiltered, allPaket].forEach(arr => {
-    if (!Array.isArray(arr)) return;
-    const item = arr.find(p => String(p.id) === pidStr);
-    if (item) {
-      item.jadwal_mulai = mulaiISO;
-      item.jadwal_selesai = selesaiISO;
-    }
-  });
-  if (activePaketId && String(activePaketId) === pidStr) {
-    const elJadwal = document.getElementById('active-paket-jadwal');
-    if (elJadwal) {
-      let jadwalStr = 'Jadwal belum diatur (Peserta tidak bisa mengakses)';
-      if (mulaiISO && selesaiISO) {
-        jadwalStr = `${new Date(mulaiISO).toLocaleString()} s/d ${new Date(selesaiISO).toLocaleString()}`;
-      }
-      elJadwal.innerHTML = `<i class="bi bi-clock"></i> ${jadwalStr}`;
-    }
-  }
-}
-
-/**
- * Simpan jadwal ke semua paket mapel terpilih sekaligus (otomatis update Bank Soal)
- */
-async function simpanJadwalMapel() {
-  const mulaiVal = document.getElementById('jadwal-mapel-mulai')?.value;
-  const selesaiVal = document.getElementById('jadwal-mapel-selesai')?.value;
-
-  if (!mulaiVal || !selesaiVal) {
-    Swal.fire('Jadwal Belum Lengkap', 'Isi Tanggal & Jam Mulai serta Selesai terlebih dahulu.', 'warning');
-    return;
-  }
-
-  const mulaiISO = new Date(mulaiVal).toISOString();
-  const selesaiISO = new Date(selesaiVal).toISOString();
-
-  if (new Date(mulaiISO) >= new Date(selesaiISO)) {
-    Swal.fire('Jadwal Tidak Valid', 'Jam Mulai harus sebelum Jam Selesai.', 'warning');
-    return;
-  }
-
-  const targetPakets = _getSelectedJadwalPakets();
-  if (targetPakets.length === 0) {
-    Swal.fire('Belum Ada Paket Dipilih', 'Centang minimal 1 paket soal pada daftar di modal ini.', 'info');
-    return;
-  }
-
-  const mulaiStr = new Date(mulaiISO).toLocaleString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const selesaiStr = new Date(selesaiISO).toLocaleString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-  const confirm = await Swal.fire({
-    title: 'Simpan Jadwal Mapel?',
-    html: `
-      <div class="text-start small">
-        <div class="mb-2">Jadwal berikut akan diterapkan ke <strong>${targetPakets.length} paket soal</strong> mapel <strong>${escapeHtml(_jadwalMapelCurrentLabel)}</strong> dan otomatis mengisi jadwal di <strong>Bank Soal</strong>:</div>
-        <div class="d-flex flex-column gap-1 p-2 rounded bg-light border">
-          <div><i class="bi bi-play-circle-fill text-success me-1"></i><strong>Mulai:</strong> ${escapeHtml(mulaiStr)}</div>
-          <div><i class="bi bi-stop-circle-fill text-danger me-1"></i><strong>Selesai:</strong> ${escapeHtml(selesaiStr)}</div>
-        </div>
-      </div>`,
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonColor: '#0d6efd',
-    cancelButtonColor: '#6c757d',
-    confirmButtonText: `<i class="bi bi-check-circle me-1"></i>Ya, Simpan (${targetPakets.length} Paket)`,
-    cancelButtonText: 'Batal'
-  });
-
-  if (!confirm.isConfirmed) return;
-
-  const saveBtn = document.getElementById('btn-simpan-jadwal-mapel');
-  const prevBtnHtml = saveBtn ? saveBtn.innerHTML : '';
-  if (saveBtn) {
-    saveBtn.disabled = true;
-    saveBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan ${targetPakets.length} paket...`;
-  }
-
-  let successCount = 0;
-  let failCount = 0;
-  const BATCH = 5;
-
-  try {
-    for (let i = 0; i < targetPakets.length; i += BATCH) {
-      const slice = targetPakets.slice(i, i + BATCH);
-      const results = await Promise.allSettled(slice.map(async pk => {
-        const payload = {
-          nama_paket: pk.nama_paket,
-          jurusan: pk.jurusan || null,
-          kelas: pk.kelas || null,
-          jadwal_mulai: mulaiISO,
-          jadwal_selesai: selesaiISO
-        };
-        await DB.savePaket(pk.id, payload);
-        _syncUpdatedPaketScheduleInMemory(pk.id, mulaiISO, selesaiISO);
-      }));
-
-      results.forEach(r => {
-        if (r.status === 'fulfilled') successCount++;
-        else { failCount++; console.error('Gagal update jadwal paket:', r.reason); }
-      });
-    }
-  } finally {
-    if (saveBtn) {
-      saveBtn.disabled = false;
-      saveBtn.innerHTML = prevBtnHtml;
-    }
-  }
-
-  if (jadwalMapelModalInstance) jadwalMapelModalInstance.hide();
-
-  if (failCount === 0) {
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: 'success',
-      title: `✅ Jadwal ${_jadwalMapelCurrentLabel} tersimpan ke ${successCount} paket (Bank Soal terupdate)!`,
-      showConfirmButton: false,
-      timer: 3200
-    });
-  } else {
-    Swal.fire('Sebagian Berhasil', `${successCount} paket berhasil diupdate, ${failCount} gagal. Cek konsol untuk detail.`, 'warning');
-  }
-
-  // Refresh Matriks Kesiapan & Bank Soal secara sinkron
-  if (typeof recomputeAndRenderKesiapan === 'function') recomputeAndRenderKesiapan();
-  else if (typeof renderKesiapanKelasMatrix === 'function') renderKesiapanKelasMatrix();
-  if (typeof filterPaketList === 'function') filterPaketList();
-  else if (typeof renderPaketList === 'function') renderPaketList(allPaket);
-}
-
-/**
- * Hapus jadwal (kosongkan) dari paket mapel terpilih
- */
-async function hapusJadwalMapel() {
-  const selected = _getSelectedJadwalPakets();
-  const targetPakets = selected.filter(pk => pk.jadwal_mulai || pk.jadwal_selesai);
-
-  if (targetPakets.length === 0) {
-    Swal.fire('Info', 'Tidak ada paket terpilih yang memiliki jadwal aktif untuk dihapus.', 'info');
-    return;
-  }
-
-  const confirm = await Swal.fire({
-    title: 'Hapus Jadwal Mapel?',
-    html: `Jadwal dari <strong>${targetPakets.length} paket soal</strong> mapel <strong>${escapeHtml(_jadwalMapelCurrentLabel)}</strong> akan dikosongkan (termasuk di Bank Soal). Peserta tidak bisa mengakses ujian sampai jadwal baru diset.`,
-    icon: 'warning',
-    showCancelButton: true,
-    confirmButtonColor: '#dc3545',
-    cancelButtonColor: '#6c757d',
-    confirmButtonText: 'Ya, Hapus Jadwal',
-    cancelButtonText: 'Batal'
-  });
-  if (!confirm.isConfirmed) return;
-
-  const delBtn = document.getElementById('btn-hapus-jadwal-mapel');
-  if (delBtn) delBtn.disabled = true;
-
-  let successCount = 0;
-  const BATCH = 5;
-  try {
-    for (let i = 0; i < targetPakets.length; i += BATCH) {
-      const slice = targetPakets.slice(i, i + BATCH);
-      await Promise.allSettled(slice.map(async pk => {
-        const payload = {
-          nama_paket: pk.nama_paket,
-          jurusan: pk.jurusan || null,
-          kelas: pk.kelas || null,
-          jadwal_mulai: null,
-          jadwal_selesai: null
-        };
-        await DB.savePaket(pk.id, payload);
-        _syncUpdatedPaketScheduleInMemory(pk.id, null, null);
-        successCount++;
-      }));
-    }
-  } finally {
-    if (delBtn) delBtn.disabled = false;
-  }
-
-  if (jadwalMapelModalInstance) jadwalMapelModalInstance.hide();
-  Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: `Jadwal ${_jadwalMapelCurrentLabel} dihapus dari ${successCount} paket.`, showConfirmButton: false, timer: 2500 });
-
-  if (typeof recomputeAndRenderKesiapan === 'function') recomputeAndRenderKesiapan();
-  else if (typeof renderKesiapanKelasMatrix === 'function') renderKesiapanKelasMatrix();
-  if (typeof filterPaketList === 'function') filterPaketList();
-  else if (typeof renderPaketList === 'function') renderPaketList(allPaket);
-}
-
-window.openJadwalMapelModal = openJadwalMapelModal;
-window.setJadwalMapelScope = setJadwalMapelScope;
-window.applyJadwalPreset = applyJadwalPreset;
-window.applyJadwalJamPreset = applyJadwalJamPreset;
-window.applyJadwalDurasiPreset = applyJadwalDurasiPreset;
-window.updateJadwalPreviewText = updateJadwalPreviewText;
-window.toggleJadwalPaketCheckAll = toggleJadwalPaketCheckAll;
-window.onJadwalPaketCheckChange = onJadwalPaketCheckChange;
-window.simpanJadwalMapel = simpanJadwalMapel;
-window.hapusJadwalMapel = hapusJadwalMapel;
