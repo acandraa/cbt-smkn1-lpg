@@ -17,6 +17,7 @@ let timerInterval = null;
 let examTimerEndTimestamp = null;
 let passingGradeVal = 60.00;
 let tampilkanNilaiVal = true;
+let isAcakSoalEnabled = false;
 let currentActivePaket = null;
 
 function getLocalAnswerStorageKey() {
@@ -1056,7 +1057,9 @@ async function mulaiUjianCBT() {
       throw new Error("Bank soal ujian untuk paket ini masih kosong. Hubungi panitia.");
     }
 
-    if (settings && settings.acak_soal) {
+    isAcakSoalEnabled = Boolean(settings && settings.acak_soal);
+
+    if (isAcakSoalEnabled) {
       for (let i = questions.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [questions[i], questions[j]] = [questions[j], questions[i]];
@@ -1353,13 +1356,61 @@ function renderMathHtmlUjian(rawText) {
   return esc;
 }
 
+function hashSeedString(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function shuffleWithSeed(items, seedStr) {
+  const arr = items.slice();
+  let state = hashSeedString(String(seedStr || '')) || 1;
+  const nextRand = () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  nextRand();
+  nextRand();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildOrderedOptionList(s) {
+  const isBs = !s.opsi_c && !s.opsi_d;
+  const optionList = [
+    { key: 'A', label: renderMathHtmlUjian(s.opsi_a) },
+    { key: 'B', label: renderMathHtmlUjian(s.opsi_b) }
+  ];
+
+  if (!isBs) {
+    if (s.opsi_c) optionList.push({ key: 'C', label: renderMathHtmlUjian(s.opsi_c) });
+    if (s.opsi_d) optionList.push({ key: 'D', label: renderMathHtmlUjian(s.opsi_d) });
+    if (s.opsi_e) optionList.push({ key: 'E', label: renderMathHtmlUjian(s.opsi_e) });
+  }
+
+  // Acak urutan opsi hanya untuk soal pilihan ganda (> 2 opsi) saat acak_soal aktif;
+  // soal Benar/Salah (2 opsi) tetap berurutan agar posisi Benar/Salah tidak tertukar.
+  if (isAcakSoalEnabled && !isBs && optionList.length > 2) {
+    const seed = `${studentProfile ? studentProfile.id : ''}_${currentActivePaket ? currentActivePaket.id : ''}_${s.id}`;
+    return shuffleWithSeed(optionList, seed);
+  }
+  return optionList;
+}
+
 function renderQuestion() {
   if (allQuestions.length === 0) return;
 
   const s = allQuestions[currentIndex];
   document.getElementById('exam-soal-index').innerText = `Soal ${currentIndex + 1} dari ${totalSoalCount}`;
 
-  const qNumLabel = escapeHtmlUjian(s.nomor || (currentIndex + 1));
   const { wacana, question } = splitWacanaAndQuestionUjian(s.pertanyaan);
   if (wacana) {
     document.getElementById('exam-pertanyaan').innerHTML = `
@@ -1368,10 +1419,10 @@ function renderQuestion() {
         <div class="small fw-bold text-primary mb-2" style="text-align: left;">
           <i class="bi bi-book-half me-1"></i>Teks Bacaan / Wacana:
         </div>${renderMathHtmlUjian(wacana)}</div>
-      <div class="fw-semibold text-dark" style="white-space: pre-wrap;">${qNumLabel}. ${renderMathHtmlUjian(question)}</div>
+      <div class="fw-semibold text-dark" style="white-space: pre-wrap;">${renderMathHtmlUjian(question)}</div>
     `;
   } else {
-    document.getElementById('exam-pertanyaan').innerHTML = `${qNumLabel}. ${renderMathHtmlUjian(question)}`;
+    document.getElementById('exam-pertanyaan').innerHTML = `${renderMathHtmlUjian(question)}`;
   }
 
   const imgEl = document.getElementById('exam-gambar');
@@ -1390,25 +1441,17 @@ function renderQuestion() {
   container.innerHTML = '';
 
   const activeAns = savedAnswers[s.id] ? savedAnswers[s.id].jawaban : null;
-  const isBs = !s.opsi_c && !s.opsi_d;
-  const optionList = [
-    { key: 'A', label: renderMathHtmlUjian(s.opsi_a) },
-    { key: 'B', label: renderMathHtmlUjian(s.opsi_b) }
-  ];
+  const optionList = buildOrderedOptionList(s);
+  const displayLetters = ['A', 'B', 'C', 'D', 'E'];
 
-  if (!isBs) {
-    if (s.opsi_c) optionList.push({ key: 'C', label: renderMathHtmlUjian(s.opsi_c) });
-    if (s.opsi_d) optionList.push({ key: 'D', label: renderMathHtmlUjian(s.opsi_d) });
-    if (s.opsi_e) optionList.push({ key: 'E', label: renderMathHtmlUjian(s.opsi_e) });
-  }
-
-  optionList.forEach(opt => {
+  optionList.forEach((opt, idx) => {
     const isSelected = activeAns === opt.key;
     const selectedClass = isSelected ? 'selected' : '';
+    const displayLetter = displayLetters[idx] || opt.key;
 
     container.innerHTML += `
       <div class="option-item ${selectedClass}" onclick="selectOption('${opt.key}')">
-        <span class="option-badge">${opt.key}</span>
+        <span class="option-badge">${displayLetter}</span>
         <span>${opt.label}</span>
       </div>
     `;
@@ -1443,7 +1486,7 @@ function renderQuestionNavGrid() {
 
     grid.innerHTML += `
       <button class="question-nav-btn ${stateClass}" onclick="selectQuestion(${idx})">
-        ${s.nomor || (idx + 1)}
+        ${idx + 1}
       </button>
     `;
   });
