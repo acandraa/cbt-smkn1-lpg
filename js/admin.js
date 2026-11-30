@@ -777,6 +777,7 @@ async function loadSettings() {
     const fetched = await DB.getSettings();
     const data = fetched || {
       durasi_menit: 60,
+      min_selesai_menit: 15,
       passing_grade: 60,
       tampilkan_nilai: true,
       token_aktif: false,
@@ -786,6 +787,10 @@ async function loadSettings() {
     examSettings = data;
     const durEl = document.getElementById('settings-exam-duration');
     if (durEl) durEl.value = data.durasi_menit || 60;
+    const minSubEl = document.getElementById('settings-exam-min-submit');
+    if (minSubEl) {
+      minSubEl.value = (data.min_selesai_menit !== undefined && data.min_selesai_menit !== null) ? Number(data.min_selesai_menit) : 15;
+    }
     const passingInput = document.getElementById('settings-exam-passing');
     if (passingInput) passingInput.value = data.passing_grade || 0;
     if (data.tampilkan_nilai !== undefined) {
@@ -815,6 +820,9 @@ async function loadSettings() {
 async function handleSettingsUpdate(e) {
   e.preventDefault();
   const duration = parseInt(document.getElementById('settings-exam-duration').value);
+  const minSubInput = document.getElementById('settings-exam-min-submit');
+  const parsedMinSub = minSubInput ? parseInt(minSubInput.value) : 15;
+  const minSelesai = !isNaN(parsedMinSub) ? Math.max(0, Math.min(parsedMinSub, duration || 300)) : 15;
   const passingInput = document.getElementById('settings-exam-passing');
   const passing = passingInput ? parseFloat(passingInput.value) : 0;
   const showScore = document.getElementById('settings-exam-show-score').checked;
@@ -823,7 +831,7 @@ async function handleSettingsUpdate(e) {
   const randomize = document.getElementById('settings-exam-randomize').checked;
 
   try {
-    await DB.saveSettings(duration, passing, showScore, token, useToken, randomize);
+    await DB.saveSettings(duration, passing, showScore, token, useToken, randomize, minSelesai);
     Swal.fire('Berhasil', 'Pengaturan Ujian disimpan.', 'success');
     await loadSettings();
   } catch (err) {
@@ -912,11 +920,12 @@ function startTokenAutoRotateLoop() {
       lastSyncedTokenValue = state.token;
       try {
         const duration = (examSettings && examSettings.durasi_menit) || 60;
+        const minSelesai = (examSettings && examSettings.min_selesai_menit !== undefined && examSettings.min_selesai_menit !== null) ? examSettings.min_selesai_menit : 15;
         const passing = (examSettings && examSettings.passing_grade) || 60;
         const showScore = examSettings && examSettings.tampilkan_nilai !== undefined ? examSettings.tampilkan_nilai : true;
         const useToken = examSettings && examSettings.token_aktif !== undefined ? examSettings.token_aktif : false;
         const randomize = examSettings && examSettings.acak_soal !== undefined ? examSettings.acak_soal : true;
-        await DB.saveSettings(duration, passing, showScore, state.token, useToken, randomize);
+        await DB.saveSettings(duration, passing, showScore, state.token, useToken, randomize, minSelesai);
       } catch (e) {}
     }
   };
@@ -949,6 +958,8 @@ async function quickRotateTokenPembebas() {
   try {
     const durVal = parseInt(document.getElementById('settings-exam-duration')?.value);
     const duration = !isNaN(durVal) && durVal > 0 ? durVal : ((examSettings && examSettings.durasi_menit) || 60);
+    const minSubVal = parseInt(document.getElementById('settings-exam-min-submit')?.value);
+    const minSelesai = !isNaN(minSubVal) && minSubVal >= 0 ? minSubVal : ((examSettings && examSettings.min_selesai_menit !== undefined && examSettings.min_selesai_menit !== null) ? examSettings.min_selesai_menit : 15);
     const passingInput = document.getElementById('settings-exam-passing');
     const passVal = passingInput ? parseFloat(passingInput.value) : NaN;
     const passing = !isNaN(passVal) ? passVal : ((examSettings && examSettings.passing_grade) || 60);
@@ -963,6 +974,7 @@ async function quickRotateTokenPembebas() {
     examSettings = {
       ...(examSettings || {}),
       durasi_menit: duration,
+      min_selesai_menit: minSelesai,
       passing_grade: passing,
       tampilkan_nilai: showScore,
       token_ujian: newToken,
@@ -973,7 +985,7 @@ async function quickRotateTokenPembebas() {
     lastSyncedTokenValue = newToken;
     startTokenAutoRotateLoop();
 
-    await DB.saveSettings(duration, passing, showScore, newToken, useToken, randomize);
+    await DB.saveSettings(duration, passing, showScore, newToken, useToken, randomize, minSelesai);
 
     Swal.fire({
       toast: true,

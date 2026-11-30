@@ -15,6 +15,8 @@ let sessionKickedOut = false;
 
 let timerInterval = null;
 let examTimerEndTimestamp = null;
+let submitUnlockTimestamp = null;
+let effectiveMinSubmitMinutes = 0;
 let passingGradeVal = 60.00;
 let tampilkanNilaiVal = true;
 let isAcakSoalEnabled = false;
@@ -73,6 +75,8 @@ function clearStudentExamLocalCache(pesertaId) {
   savedAnswers = {};
   hasPendingSync = false;
   examTimerEndTimestamp = null;
+  submitUnlockTimestamp = null;
+  effectiveMinSubmitMinutes = 0;
 }
 
 // Hentikan paksa tampilan soal & kembalikan ke halaman awal ketika sesi di-reset oleh Admin/Pengawas
@@ -1122,6 +1126,15 @@ async function mulaiUjianCBT() {
       localStorage.setItem(`CBT_TIMER_END_${studentProfile.id}`, examTimerEndTimestamp);
     }
 
+    const rawMinSubmit = (settings && settings.min_selesai_menit !== undefined && settings.min_selesai_menit !== null)
+      ? Math.max(0, parseInt(settings.min_selesai_menit) || 0)
+      : Math.min(15, Math.floor(durationMinutes / 2));
+    effectiveMinSubmitMinutes = Math.min(rawMinSubmit, durationMinutes);
+    const examStartTimestamp = examTimerEndTimestamp - (durationMinutes * 60 * 1000);
+    submitUnlockTimestamp = effectiveMinSubmitMinutes > 0
+      ? examStartTimestamp + (effectiveMinSubmitMinutes * 60 * 1000)
+      : null;
+
     runTimer();
 
     // 5. Switch layouts
@@ -1154,6 +1167,40 @@ async function mulaiUjianCBT() {
   }
 }
 
+function getRemainingMinSubmitMs() {
+  if (!submitUnlockTimestamp) return 0;
+  return Math.max(0, submitUnlockTimestamp - Date.now());
+}
+
+function formatSubmitLockCountdown(ms) {
+  const totalSecs = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSecs / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const secs = totalSecs % 60;
+  const mStr = String(mins).padStart(2, '0');
+  const sStr = String(secs).padStart(2, '0');
+  return hours > 0 ? `${String(hours).padStart(2, '0')}:${mStr}:${sStr}` : `${mStr}:${sStr}`;
+}
+
+function updateSubmitButtonLockState() {
+  const btn = document.getElementById('btn-submit-ujian');
+  if (!btn) return;
+  const remainingMs = getRemainingMinSubmitMs();
+  if (remainingMs > 0) {
+    btn.disabled = true;
+    btn.classList.remove('btn-success');
+    btn.classList.add('btn-secondary');
+    btn.title = `Tombol selesai aktif setelah minimal ${effectiveMinSubmitMinutes} menit pengerjaan`;
+    btn.innerHTML = `<i class="bi bi-lock-fill me-1"></i> Selesai (${formatSubmitLockCountdown(remainingMs)})`;
+  } else {
+    btn.disabled = false;
+    btn.classList.remove('btn-secondary');
+    btn.classList.add('btn-success');
+    btn.title = '';
+    btn.innerHTML = `Selesai Ujian <i class="bi bi-check-circle-fill ms-1"></i>`;
+  }
+}
+
 // Countdown timer loop
 function runTimer() {
   if (timerInterval) clearInterval(timerInterval);
@@ -1161,12 +1208,13 @@ function runTimer() {
   const countdownText = document.getElementById('countdown-timer');
   const timerBox = document.getElementById('timer-box');
 
-  timerInterval = setInterval(() => {
+  const tick = () => {
     const msRemaining = examTimerEndTimestamp - Date.now();
     
     if (msRemaining <= 0) {
       clearInterval(timerInterval);
       countdownText.innerText = "00:00:00";
+      updateSubmitButtonLockState();
       Swal.fire({
         title: 'Waktu Ujian Habis!',
         text: 'Waktu pengerjaan Anda telah selesai. Jawaban Anda akan dikirimkan otomatis oleh sistem.',
@@ -1196,7 +1244,12 @@ function runTimer() {
     } else {
       timerBox.classList.replace('timer-hud', 'timer-normal');
     }
-  }, 1000);
+
+    updateSubmitButtonLockState();
+  };
+
+  tick();
+  timerInterval = setInterval(tick, 1000);
 }
 
 // -------------------------------------------------------------
@@ -1467,6 +1520,7 @@ function renderQuestion() {
   if (currentIndex === totalSoalCount - 1) {
     document.getElementById('btn-next-soal').classList.add('d-none');
     document.getElementById('btn-submit-ujian').classList.remove('d-none');
+    updateSubmitButtonLockState();
   } else {
     document.getElementById('btn-next-soal').classList.remove('d-none');
     document.getElementById('btn-submit-ujian').classList.add('d-none');
@@ -1661,6 +1715,17 @@ async function syncAnswersBatchToServer(isFinal = false) {
 // -------------------------------------------------------------
 
 function confirmSelesaiUjian() {
+  const remainingSubmitMs = getRemainingMinSubmitMs();
+  if (remainingSubmitMs > 0) {
+    Swal.fire({
+      icon: 'info',
+      title: 'Belum Bisa Mengakhiri Ujian',
+      html: `Waktu minimal pengerjaan adalah <strong>${effectiveMinSubmitMinutes} menit</strong>.<br>Silakan periksa kembali jawaban Anda. Tombol <strong>Selesai Ujian</strong> akan aktif dalam <strong>${formatSubmitLockCountdown(remainingSubmitMs)}</strong>.`,
+      confirmButtonText: 'Mengerti'
+    });
+    return;
+  }
+
   let unanswered = 0;
   allQuestions.forEach(s => {
     if (!savedAnswers[s.id] || !savedAnswers[s.id].jawaban) {

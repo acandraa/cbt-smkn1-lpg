@@ -1552,6 +1552,7 @@ const DB = {
     const defaultSettings = () => ({
       id: 1,
       durasi_menit: 60,
+      min_selesai_menit: 15,
       passing_grade: 60,
       tampilkan_nilai: true,
       token_ujian: this.generateTimeSlotToken(Math.floor(Date.now() / this.TOKEN_INTERVAL_MS)),
@@ -1588,14 +1589,17 @@ const DB = {
     }
   },
 
-  async saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal) {
+  async saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, minSelesaiMenit) {
     const updatedIso = new Date().toISOString();
+    const parsedMin = parseInt(minSelesaiMenit);
+    const minSelesai = !isNaN(parsedMin) ? Math.max(0, parsedMin) : 15;
     if (this.isLocal()) {
       const prev = JSON.parse(localStorage.getItem('CBT_LOCAL_PENGATURAN') || '{}');
       const s = {
         ...prev,
         id: 1,
         durasi_menit: durasi,
+        min_selesai_menit: minSelesai,
         passing_grade: passing,
         tampilkan_nilai: tampilkanNilai,
         token_ujian: tokenUjian || 'CBT123',
@@ -1622,7 +1626,8 @@ const DB = {
       try { existingSys = await this._readSettingsFromSysRow(window.supabaseClient); } catch (e) {}
       const sysPayload = {
         ...(existingSys || {}),
-        ...payload
+        ...payload,
+        min_selesai_menit: minSelesai
       };
 
       const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
@@ -1632,7 +1637,10 @@ const DB = {
         try {
           await this.ensureAdminAuth(client);
           await this.executeWithAdminAuth(client, async (c) => {
-            await c.from('pengaturan_ujian').upsert(payload, { onConflict: 'id' });
+            const { error } = await c.from('pengaturan_ujian').upsert({ ...payload, min_selesai_menit: minSelesai }, { onConflict: 'id' });
+            if (error && String(error.message || '').includes('min_selesai_menit')) {
+              await c.from('pengaturan_ujian').upsert(payload, { onConflict: 'id' });
+            }
           });
         } catch (e) {}
         await this._writeSettingsToSysRow(client, sysPayload);
@@ -4136,10 +4144,13 @@ const DB = {
 const DB_PHP = {
   getSettings() { return DB.api('getSettings'); },
 
-  saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal) {
+  saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, minSelesaiMenit) {
+    const parsedMin = parseInt(minSelesaiMenit);
+    const minSelesai = !isNaN(parsedMin) ? Math.max(0, parsedMin) : 15;
     return DB.api('saveSettings', {
       settings: {
         durasi_menit: durasi,
+        min_selesai_menit: minSelesai,
         passing_grade: passing,
         tampilkan_nilai: tampilkanNilai,
         token_ujian: tokenUjian || 'CBT123',

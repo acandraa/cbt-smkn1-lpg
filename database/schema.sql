@@ -130,6 +130,7 @@ CREATE TABLE public.jawaban_peserta (
 CREATE TABLE public.pengaturan_ujian (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   durasi_menit INTEGER NOT NULL DEFAULT 60,
+  min_selesai_menit INTEGER NOT NULL DEFAULT 15,
   passing_grade NUMERIC(5,2) NOT NULL DEFAULT 60.00,
   tampilkan_nilai BOOLEAN NOT NULL DEFAULT TRUE,
   token_ujian VARCHAR(10) DEFAULT 'CBT123',
@@ -140,8 +141,8 @@ CREATE TABLE public.pengaturan_ujian (
 );
 
 -- Seed default settings
-INSERT INTO public.pengaturan_ujian (id, durasi_menit, passing_grade, token_ujian, token_aktif, acak_soal)
-VALUES (1, 60, 60.00, 'CBT123', false, true)
+INSERT INTO public.pengaturan_ujian (id, durasi_menit, min_selesai_menit, passing_grade, token_ujian, token_aktif, acak_soal)
+VALUES (1, 60, 15, 60.00, 'CBT123', false, true)
 ON CONFLICT (id) DO NOTHING;
 
 -- Trigger to automatically flag admin users in public.admins
