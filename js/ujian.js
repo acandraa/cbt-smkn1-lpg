@@ -89,6 +89,9 @@ async function handleRemoteExamResetByAdmin() {
     clearInterval(fullscreenWarningInterval);
     fullscreenWarningInterval = null;
   }
+  if (typeof clearBlurGraceTimer === 'function') clearBlurGraceTimer();
+  isViolationModalOpen = false;
+  isTokenPembebasModalOpen = false;
   if (typeof securityWatchdogInterval !== 'undefined' && securityWatchdogInterval) {
     clearInterval(securityWatchdogInterval);
   }
@@ -246,6 +249,8 @@ async function checkSingleDeviceSession() {
       violationCount = parseInt(live.pelanggaran || 0);
       if (isTokenPembebasModalOpen) {
         isTokenPembebasModalOpen = false;
+        isViolationModalOpen = false;
+        if (typeof clearBlurGraceTimer === 'function') clearBlurGraceTimer();
         if (typeof Swal !== 'undefined' && Swal.isVisible()) Swal.close();
         if (typeof hideSecurityBlackout === 'function') hideSecurityBlackout();
         if (isExamActive && typeof requestFullscreen === 'function') requestFullscreen();
@@ -1708,7 +1713,9 @@ async function submitUjianFinal() {
     clearInterval(fullscreenWarningInterval);
     fullscreenWarningInterval = null;
   }
+  clearBlurGraceTimer();
   isFullscreenWarningActive = false;
+  isViolationModalOpen = false;
   exitFullscreen();
   document.body.classList.remove('exam-active');
 
@@ -1804,12 +1811,20 @@ let isExamActive = false;
 let violationCount = 0;
 let fullscreenWarningInterval = null;
 let isFullscreenWarningActive = false;
+let isViolationModalOpen = false;
 let isTokenPembebasModalOpen = false;
 
 // Pelindung Anti-Intip & Deteksi Kehilangan Fokus (Sidebar / Floating App / Split-Screen)
 let lastViolationTimestamp = 0;
 let blurGraceTimer = null;
 let securityWatchdogInterval = null;
+
+function clearBlurGraceTimer() {
+  if (blurGraceTimer) {
+    clearTimeout(blurGraceTimer);
+    blurGraceTimer = null;
+  }
+}
 
 // Helper: Deteksi apakah browser sedang berada dalam mode Layar Belah (Split Screen) atau Jendela Mengambang (Floating Window)
 function isSplitScreenOrMultiWindow() {
@@ -1924,25 +1939,41 @@ function dismissSecurityBlackout() {
 }
 
 function handleWindowBlurDetected() {
-  if (!isExamActive || isTokenPembebasModalOpen) return;
+  if (!isExamActive || isTokenPembebasModalOpen || isViolationModalOpen) return;
 
   // 1. Langsung samarkan tampilan soal seketika (Anti-Intip 0 detik)
   //    Menutup celah: Gemini Assistant overlay yang dipanggil lewat tahan tombol Power / tombol Home tengah
   showSecurityBlackout('Terdeteksi Asisten AI / Jendela Mengambang / Aplikasi Lain');
 
-  // 2. Langsung catat pelanggaran seketika tanpa ampun (0 detik, tanpa toleransi)
-  handleViolationRecorded('Terdeteksi layar kehilangan fokus (Asisten AI, Jendela Mengambang, Notifikasi, atau Aplikasi Lain).');
+  // 2. Beri jeda verifikasi singkat (600ms) agar glitch fokus / toast sistem sesaat tidak langsung menjadi false positive,
+  //    sambil tetap menjaga layar blackout tertutup penuh sejak detik ke-0.
+  if (blurGraceTimer) return;
+  blurGraceTimer = setTimeout(() => {
+    blurGraceTimer = null;
+    if (!isExamActive || isTokenPembebasModalOpen || isViolationModalOpen) return;
+
+    const stillBlurred = (typeof document.hasFocus === 'function' && !document.hasFocus()) ||
+      document.visibilityState === 'hidden' ||
+      isSplitScreenOrMultiWindow();
+
+    if (stillBlurred) {
+      handleViolationRecorded('Terdeteksi layar kehilangan fokus (Asisten AI, Jendela Mengambang, Notifikasi, atau Aplikasi Lain).');
+    } else if (!isFullscreenWarningActive) {
+      hideSecurityBlackout();
+    }
+  }, 600);
 }
 
 function handleWindowFocusGained() {
+  clearBlurGraceTimer();
   if (!isExamActive) return;
   // PENTING: Jangan buka penyamar jika layar ponsel masih dalam kondisi split-screen!
   if (isSplitScreenOrMultiWindow()) {
     showSecurityBlackout('Mode Layar Belah Masih Aktif!', true);
     return;
   }
-  // Jika tidak ada modal peringatan Swal yang sedang terbuka, normalkan kembali tampilan
-  if (!Swal.isVisible() && !isTokenPembebasModalOpen && !isFullscreenWarningActive) {
+  // Jika tidak ada modal pelanggaran/token yang sedang terbuka, normalkan kembali tampilan
+  if (!isViolationModalOpen && !isTokenPembebasModalOpen && !isFullscreenWarningActive) {
     hideSecurityBlackout();
   }
 }
@@ -2132,7 +2163,8 @@ function showTokenPembebasModal(onUnlockedCallback) {
 }
 
 function handleViolationRecorded(reasonText) {
-  if (isTokenPembebasModalOpen) return;
+  if (isTokenPembebasModalOpen || isViolationModalOpen) return;
+  clearBlurGraceTimer();
 
   // Cegah duplikasi pencatatan pelanggaran beruntun dalam jeda 2.5 detik
   const now = Date.now();
@@ -2168,6 +2200,7 @@ function handleViolationRecorded(reasonText) {
 
   const sisa = MAX_PELANGGARAN - (violationCount % MAX_PELANGGARAN);
   const nextLockAt = violationCount + sisa;
+  isViolationModalOpen = true;
   Swal.fire({
     icon: 'warning',
     title: `Pelanggaran Ke-${violationCount} Tercatat!`,
@@ -2184,6 +2217,7 @@ function handleViolationRecorded(reasonText) {
     allowOutsideClick: false,
     allowEscapeKey: false
   }).then(() => {
+    isViolationModalOpen = false;
     isFullscreenWarningActive = false;
     // PENTING: Jika siswa masih dalam mode split-screen, jangan buka penyamar! Tetapkan penyamar terkunci!
     if (isSplitScreenOrMultiWindow()) {
@@ -2258,6 +2292,7 @@ function handleFullscreenChange() {
   if (isFs) {
     if (isFullscreenWarningActive) {
       isFullscreenWarningActive = false;
+      isViolationModalOpen = false;
       Swal.close();
       hideSecurityBlackout();
     }
@@ -2266,7 +2301,7 @@ function handleFullscreenChange() {
 
   // Jika keluar dari layar penuh saat ujian aktif:
   // LANGSUNG PELANGGARAN TANPA AMPUN (0 DETIK, TANPA TOLERANSI HITUNGAN 10 DETIK)
-  if (!isFs && !isFullscreenWarningActive && !Swal.isVisible()) {
+  if (!isFs && !isFullscreenWarningActive && !isViolationModalOpen) {
     showSecurityBlackout('Keluar dari Mode Layar Penuh');
     handleViolationRecorded('Terdeteksi keluar dari mode Layar Penuh (Fullscreen). Ujian wajib dikerjakan dalam mode satu layar penuh!');
   }
@@ -2278,21 +2313,22 @@ function initAntiCheat() {
     if (isExamActive) e.preventDefault();
   });
   
-  // Cegah copy paste
-  ['copy', 'cut', 'paste', 'selectstart'].forEach(evt => {
+  // Cegah copy paste & drag teks
+  ['copy', 'cut', 'paste', 'selectstart', 'dragstart'].forEach(evt => {
     document.addEventListener(evt, e => {
       if (isExamActive) e.preventDefault();
     });
   });
 
-  // Cegah shortcut F12, Ctrl+Shift+I, Ctrl+U, PrintScreen, dll
+  // Cegah shortcut F12, Ctrl+Shift+I/J/C, Ctrl+U/P/S, PrintScreen (case-insensitive)
   document.addEventListener('keydown', e => {
     if (isExamActive) {
+      const keyLower = (e.key || '').toLowerCase();
       if (
         e.key === 'F12' || 
         e.key === 'PrintScreen' ||
-        (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) || 
-        (e.ctrlKey && (e.key === 'U' || e.key === 'P' || e.key === 'S'))
+        (e.ctrlKey && e.shiftKey && (keyLower === 'i' || keyLower === 'j' || keyLower === 'c')) || 
+        (e.ctrlKey && (keyLower === 'u' || keyLower === 'p' || keyLower === 's'))
       ) {
         e.preventDefault();
       }
@@ -2307,6 +2343,7 @@ function initAntiCheat() {
   // Deteksi pindah tab atau aplikasi diminimize
   document.addEventListener('visibilitychange', () => {
     if (isExamActive && document.visibilityState === 'hidden' && !isTokenPembebasModalOpen) {
+      clearBlurGraceTimer();
       // Jika countdown keluar fullscreen sedang berjalan, bersihkan agar tidak dobel penalti
       if (fullscreenWarningInterval) {
         clearInterval(fullscreenWarningInterval);
@@ -2333,13 +2370,13 @@ function initAntiCheat() {
     // Prioritas Utama: Cek apakah berada dalam mode Layar Belah (Split Screen) atau Floating Window
     if (isSplitScreenOrMultiWindow()) {
       showSecurityBlackout('Terdeteksi Mode Layar Belah (Split Screen)', true);
-      if (!Swal.isVisible() && !isFullscreenWarningActive) {
+      if (!isViolationModalOpen && !isFullscreenWarningActive) {
         handleViolationRecorded('Terdeteksi mode Layar Belah (Split Screen). Ujian wajib dikerjakan dalam satu layar penuh.');
       }
       return;
     }
 
-    if (Swal.isVisible() || isFullscreenWarningActive) return;
+    if (isViolationModalOpen || isFullscreenWarningActive) return;
 
     // Cek fokus dokumen (menutup celah: Gemini Assistant overlay yang dipanggil lewat tombol Power / Home)
     if (typeof document.hasFocus === 'function' && !document.hasFocus()) {

@@ -18,6 +18,11 @@
       border-bottom: 2px solid rgba(0, 0, 0, 0.05);
       background-color: #fff;
     }
+
+    /* Pastikan modal peringatan & Token Pembebas tampil di atas #security-blackout-shield (z-index: 999999) */
+    .swal2-container {
+      z-index: 1000010 !important;
+    }
   </style>
 </head>
 
