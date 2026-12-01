@@ -1558,6 +1558,7 @@ const DB = {
       token_ujian: this.generateTimeSlotToken(Math.floor(Date.now() / this.TOKEN_INTERVAL_MS)),
       token_aktif: false,
       acak_soal: true,
+      exambrowser_pin: '123456',
       updated_at: null
     });
 
@@ -1586,16 +1587,22 @@ const DB = {
         if (sysData.jam_tombol_selesai !== undefined && tableData.jam_tombol_selesai === undefined) {
           newer.jam_tombol_selesai = sysData.jam_tombol_selesai;
         }
+        if (sysData.exambrowser_pin && !newer.exambrowser_pin) {
+          newer.exambrowser_pin = sysData.exambrowser_pin;
+        }
         return newer;
       }
       return sysData || tableData || defaultSettings();
     }
   },
 
-  async saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, jamTombolSelesai = null) {
+  async saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, jamTombolSelesai = null, examBrowserPin = null) {
     const updatedIso = new Date().toISOString();
     const rawJam = String(jamTombolSelesai || '').trim();
     const jamSelesai = /^\d{1,2}:\d{2}$/.test(rawJam) ? rawJam : null;
+    const cleanEbPin = (examBrowserPin !== null && examBrowserPin !== undefined && String(examBrowserPin).trim() !== '')
+      ? String(examBrowserPin).trim().slice(0, 12)
+      : null;
     if (this.isLocal()) {
       const prev = JSON.parse(localStorage.getItem('CBT_LOCAL_PENGATURAN') || '{}');
       const s = {
@@ -1608,6 +1615,7 @@ const DB = {
         token_ujian: tokenUjian || 'CBT123',
         token_aktif: Boolean(tokenAktif),
         acak_soal: acakSoal !== undefined ? Boolean(acakSoal) : true,
+        exambrowser_pin: cleanEbPin || prev.exambrowser_pin || '123456',
         updated_at: updatedIso
       };
       localStorage.setItem('CBT_LOCAL_PENGATURAN', JSON.stringify(s));
@@ -1624,13 +1632,15 @@ const DB = {
         updated_at: updatedIso
       };
 
-      // Pertahankan card_branding yang sudah tersimpan di SETTINGS_SYS_ROW_ID
+      // Pertahankan card_branding & exambrowser_pin yang sudah tersimpan di SETTINGS_SYS_ROW_ID
       let existingSys = null;
       try { existingSys = await this._readSettingsFromSysRow(window.supabaseClient); } catch (e) {}
+      const resolvedEbPin = cleanEbPin || (existingSys && existingSys.exambrowser_pin) || '123456';
       const sysPayload = {
         ...(existingSys || {}),
         ...payload,
-        jam_tombol_selesai: jamSelesai
+        jam_tombol_selesai: jamSelesai,
+        exambrowser_pin: resolvedEbPin
       };
 
       const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
@@ -3239,6 +3249,9 @@ const DB = {
   },
 
   async loginPeserta(username, password, options = {}) {
+    if (window.CBT_REQUIRE_EXAMBROWSER !== false && (typeof Auth === 'undefined' || typeof Auth.isInsideExamBrowser !== 'function' || !Auth.isInsideExamBrowser())) {
+      throw new Error("Akses ditolak: Portal ujian wajib dibuka melalui aplikasi resmi ExamBrowser Android SMKN 1 Lempuing.");
+    }
     if (this.isLocal()) {
       this.initLocalData();
       const cleanUser = String(username || '').trim().replace(/\s+/g, '').toLowerCase();
@@ -4147,9 +4160,12 @@ const DB = {
 const DB_PHP = {
   getSettings() { return DB.api('getSettings'); },
 
-  saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, jamTombolSelesai = null) {
+  saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, jamTombolSelesai = null, examBrowserPin = null) {
     const rawJam = String(jamTombolSelesai || '').trim();
     const jamSelesai = /^\d{1,2}:\d{2}$/.test(rawJam) ? rawJam : null;
+    const cleanEbPin = (examBrowserPin !== null && examBrowserPin !== undefined && String(examBrowserPin).trim() !== '')
+      ? String(examBrowserPin).trim().slice(0, 12)
+      : null;
     return DB.api('saveSettings', {
       settings: {
         durasi_menit: durasi,
@@ -4158,7 +4174,8 @@ const DB_PHP = {
         tampilkan_nilai: tampilkanNilai,
         token_ujian: tokenUjian || 'CBT123',
         token_aktif: Boolean(tokenAktif),
-        acak_soal: acakSoal !== undefined ? Boolean(acakSoal) : true
+        acak_soal: acakSoal !== undefined ? Boolean(acakSoal) : true,
+        exambrowser_pin: cleanEbPin
       }
     });
   },
@@ -4420,6 +4437,9 @@ const DB_PHP = {
   },
 
   async loginPeserta(username, password, options = {}) {
+    if (window.CBT_REQUIRE_EXAMBROWSER !== false && (typeof Auth === 'undefined' || typeof Auth.isInsideExamBrowser !== 'function' || !Auth.isInsideExamBrowser())) {
+      throw new Error("Akses ditolak: Portal ujian wajib dibuka melalui aplikasi resmi ExamBrowser Android SMKN 1 Lempuing.");
+    }
     const deviceId = (typeof Auth !== 'undefined' && Auth.getOrCreateDeviceId) ? Auth.getOrCreateDeviceId() : '';
     try {
       const res = await DB.api('loginPeserta', {

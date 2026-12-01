@@ -629,15 +629,23 @@ try {
             $s = $req['settings'] ?? [];
             try { db()->query("SELECT jam_tombol_selesai FROM pengaturan_ujian LIMIT 1"); }
             catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN jam_tombol_selesai VARCHAR(10) DEFAULT NULL"); }
+            try { db()->query("SELECT exambrowser_pin FROM pengaturan_ujian LIMIT 1"); }
+            catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN exambrowser_pin VARCHAR(20) DEFAULT '123456'"); }
             $jamRaw = trim((string)($s['jam_tombol_selesai'] ?? ''));
             $jamSelesai = preg_match('/^\d{1,2}:\d{2}$/', $jamRaw) ? $jamRaw : null;
+            $ebPinRaw = trim((string)($s['exambrowser_pin'] ?? ''));
+            if ($ebPinRaw === '') {
+                $existingRow = fetchOne('SELECT exambrowser_pin FROM pengaturan_ujian WHERE id = 1');
+                $ebPinRaw = trim((string)($existingRow['exambrowser_pin'] ?? '123456')) ?: '123456';
+            }
+            $ebPin = substr($ebPinRaw, 0, 12);
             exec_sql(
-                'INSERT INTO pengaturan_ujian (id, durasi_menit, jam_tombol_selesai, passing_grade, tampilkan_nilai, token_ujian, token_aktif, acak_soal, updated_at)
-                 VALUES (1, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
+                'INSERT INTO pengaturan_ujian (id, durasi_menit, jam_tombol_selesai, passing_grade, tampilkan_nilai, token_ujian, token_aktif, acak_soal, exambrowser_pin, updated_at)
+                 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
                  ON DUPLICATE KEY UPDATE durasi_menit = VALUES(durasi_menit), jam_tombol_selesai = VALUES(jam_tombol_selesai),
                    passing_grade = VALUES(passing_grade), tampilkan_nilai = VALUES(tampilkan_nilai),
                    token_ujian = VALUES(token_ujian), token_aktif = VALUES(token_aktif),
-                   acak_soal = VALUES(acak_soal), updated_at = UTC_TIMESTAMP()',
+                   acak_soal = VALUES(acak_soal), exambrowser_pin = VALUES(exambrowser_pin), updated_at = UTC_TIMESTAMP()',
                 [
                     (int)($s['durasi_menit'] ?? 60),
                     $jamSelesai,
@@ -646,6 +654,7 @@ try {
                     substr((string)($s['token_ujian'] ?? 'CBT123'), 0, 10) ?: 'CBT123',
                     toBit($s['token_aktif'] ?? false),
                     toBit($s['acak_soal'] ?? true),
+                    $ebPin,
                 ]
             );
             respond(fetchOne('SELECT * FROM pengaturan_ujian WHERE id = 1'));

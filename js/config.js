@@ -66,3 +66,12 @@ window.CBT_SUPABASE_SHARDS = [
 // Fallback jika CBT_SUPABASE_SHARDS di atas tidak diisi
 window.CBT_DEFAULT_SUPABASE_URL = "https://qozeuewusvoefcmofkgt.supabase.co";
 window.CBT_DEFAULT_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvemV1ZXd1c3ZvZWZjbW9ma2d0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTI4NzQsImV4cCI6MjA5NzI2ODg3NH0.MiF4BYgPruvW8tlqZqn8_ZZ2IFNXPP1VsEqVSHNWB7E";
+
+// =====================================================================
+// 3. KEAMANAN EXAMBROWSER ANDROID (WAJIB UNTUK PESERTA)
+// ---------------------------------------------------------------------
+// Jika true: link portal ujian tidak dapat dibuka melalui browser biasa
+// (Chrome/Safari/WhatsApp). Peserta wajib menggunakan APK ExamBrowser.
+// Halaman Admin, Guru, & Pengawas tetap dapat diakses dari browser biasa.
+// =====================================================================
+window.CBT_REQUIRE_EXAMBROWSER = true;

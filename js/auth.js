@@ -466,6 +466,9 @@ const Auth = {
 
   // Login peserta using Nomor Peserta and Password (mendukung Multi-Shard Auto-Routing, Anti-Gagal Login & Single-Device Lock)
   async loginPeserta(nomorPeserta, password, options = {}) {
+    if (window.CBT_REQUIRE_EXAMBROWSER !== false && !this.isInsideExamBrowser()) {
+      throw new Error("Akses ditolak: Portal ujian wajib dibuka melalui aplikasi resmi ExamBrowser Android SMKN 1 Lempuing.");
+    }
     const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
     const rawNomor = String(nomorPeserta || '').trim();
     const cleanNomor = this._normalizeUsername(rawNomor);
@@ -930,6 +933,50 @@ const Auth = {
         this.logout();
       }
     }, 10000); // check every 10 seconds
+  },
+
+  // Deteksi ketat apakah halaman dibuka di dalam aplikasi resmi ExamBrowser Android (bukan browser biasa)
+  isInsideExamBrowser() {
+    try {
+      if (window.AndroidExamBrowser && typeof window.AndroidExamBrowser.isExamBrowser === 'function') {
+        return Boolean(window.AndroidExamBrowser.isExamBrowser());
+      }
+    } catch (e) {}
+    return false;
+  },
+
+  // Kunci halaman peserta apabila dibuka lewat browser biasa (Chrome / Safari / browser WA)
+  enforceExamBrowserForStudentPage() {
+    if (window.CBT_REQUIRE_EXAMBROWSER === false) return true;
+    if (this.isInsideExamBrowser()) return true;
+
+    const existing = document.getElementById('exambrowser-required-blocker');
+    if (existing) return false;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'exambrowser-required-blocker';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:linear-gradient(135deg,#0f172a 0%,#1e3c72 100%);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:Inter,system-ui,-apple-system,sans-serif;';
+    overlay.innerHTML = `
+      <div style="max-width:440px;width:100%;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);border-radius:18px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.4);">
+        <div style="font-size:3rem;color:#ffc107;margin-bottom:12px;">
+          <i class="bi bi-shield-lock-fill"></i>
+        </div>
+        <h4 style="font-weight:700;margin-bottom:10px;color:#fff;">Akses Browser Biasa Ditutup</h4>
+        <p style="font-size:0.95rem;line-height:1.55;color:#e2e8f0;margin-bottom:16px;">
+          Link portal ujian ini tidak dapat lagi digunakan melalui browser biasa (Chrome, Safari, Opera, atau browser WhatsApp).
+        </p>
+        <div style="background:rgba(220,53,69,0.22);border:1px solid rgba(220,53,69,0.55);border-radius:12px;padding:12px 14px;font-size:0.88rem;color:#ffd6da;line-height:1.5;margin-bottom:16px;">
+          <strong>Wajib Menggunakan ExamBrowser:</strong><br>
+          Silakan buka ujian melalui aplikasi resmi <strong>ExamBrowser SMKN 1 Lempuing</strong> yang dibagikan oleh panitia/pengawas.
+        </div>
+        <div style="font-size:0.78rem;color:#94a3b8;">
+          CBT SMK Negeri 1 Lempuing
+        </div>
+      </div>
+    `;
+    document.body.innerHTML = '';
+    document.body.appendChild(overlay);
+    return false;
   }
 };
 

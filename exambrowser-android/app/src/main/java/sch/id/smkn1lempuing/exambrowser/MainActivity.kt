@@ -38,7 +38,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private lateinit var securityBadge: TextView
-    private lateinit var btnPinScreen: Button
     private lateinit var btnReload: Button
     private lateinit var btnExit: Button
 
@@ -90,6 +89,7 @@ class MainActivity : AppCompatActivity() {
 
         if (runSecurityChecks(fromTouch = false)) {
             loadPortal()
+            attemptAutoLockTask()
         }
     }
 
@@ -97,7 +97,6 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.exam_webview)
         progressBar = findViewById(R.id.web_progress)
         securityBadge = findViewById(R.id.tv_security_badge)
-        btnPinScreen = findViewById(R.id.btn_pin_screen)
         btnReload = findViewById(R.id.btn_reload)
         btnExit = findViewById(R.id.btn_exit)
 
@@ -123,6 +122,7 @@ class MainActivity : AppCompatActivity() {
                 if (!hasLoadedStartUrl) {
                     loadPortal()
                 }
+                attemptAutoLockTask()
             }
         }
     }
@@ -226,11 +226,9 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(ExamConfig.START_URL)
     }
 
-    private fun setupTopBarActions() {
-        btnPinScreen.setOnClickListener {
-            toggleScreenPinning()
-        }
+    private var hasAttemptedAutoPin = false
 
+    private fun setupTopBarActions() {
         btnReload.setOnClickListener {
             syncExamStateFromPage()
             if (isExamActiveInWeb) {
@@ -258,6 +256,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (blockerOverlay.visibility == View.VISIBLE) {
+                    promptExitApp()
                     return
                 }
                 if (!isExamActiveInWeb && webView.canGoBack()) {
@@ -275,63 +274,66 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun toggleScreenPinning() {
+    private fun attemptAutoLockTask(force: Boolean = false) {
         if (SecurityHelper.isScreenPinned(this)) {
-            Toast.makeText(this, "Layar sudah terkunci (Screen Pinning aktif).", Toast.LENGTH_SHORT).show()
+            updateSecurityBadge()
             return
         }
-        try {
-            isSystemDialogShowing = true
-            startLockTask()
-            Toast.makeText(
-                this,
-                "Mode Kunci Layar diaktifkan. Pilih 'Mengerti' / 'Ya' jika sistem meminta konfirmasi.",
-                Toast.LENGTH_LONG
-            ).show()
-        } catch (_: Exception) {
-            Toast.makeText(this, "Perangkat tidak mengizinkan Screen Pinning otomatis.", Toast.LENGTH_SHORT).show()
-        } finally {
-            watchdogHandler.postDelayed({
-                isSystemDialogShowing = false
-                updateSecurityBadge()
-            }, 1000L)
+        if (hasAttemptedAutoPin && !force) return
+        hasAttemptedAutoPin = true
+
+        watchdogHandler.postDelayed({
+            if (isFinishing || isDestroyed || SecurityHelper.isScreenPinned(this)) return@postDelayed
+            try {
+                isSystemDialogShowing = true
+                startLockTask()
+            } catch (_: Exception) {
+            } finally {
+                watchdogHandler.postDelayed({
+                    isSystemDialogShowing = false
+                    updateSecurityBadge()
+                }, 1500L)
+            }
+        }, 450L)
+    }
+
+    private fun getActiveExitPin(): String {
+        val prefs = getSharedPreferences("exambrowser_prefs", MODE_PRIVATE)
+        val saved = prefs.getString("exit_pin", null)?.trim()
+        return if (!saved.isNullOrBlank()) saved else ExamConfig.PROCTOR_EXIT_PIN
+    }
+
+    private fun saveActiveExitPin(pin: String) {
+        val clean = pin.trim()
+        if (clean.length in 4..12) {
+            getSharedPreferences("exambrowser_prefs", MODE_PRIVATE)
+                .edit()
+                .putString("exit_pin", clean)
+                .apply()
         }
     }
 
     private fun promptExitApp() {
         syncExamStateFromPage()
-        val requirePin = isExamActiveInWeb || SecurityHelper.isScreenPinned(this)
         isSystemDialogShowing = true
-
-        if (!requirePin) {
-            AlertDialog.Builder(this)
-                .setTitle("Keluar ExamBrowser?")
-                .setMessage("Pastikan Anda sudah menyelesaikan ujian atau keluar dari akun CBT.")
-                .setPositiveButton("Keluar") { _, _ ->
-                    finishAndRemoveTaskSafely()
-                }
-                .setNegativeButton("Batal", null)
-                .setOnDismissListener { isSystemDialogShowing = false }
-                .show()
-            return
-        }
 
         val pinInput = EditText(this).apply {
             hint = "Masukkan PIN Pengawas"
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setPadding(48, 32, 48, 32)
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Konfirmasi Keluar Pengawas")
-            .setMessage("Ujian masih berlangsung atau layar sedang dikunci. Masukkan PIN Pengawas untuk keluar:")
+            .setTitle("Keluar ExamBrowser")
+            .setMessage("Aplikasi dalam mode terkunci. Masukkan PIN untuk keluar:")
             .setView(pinInput)
+            .setCancelable(false)
             .setPositiveButton("Verifikasi & Keluar") { _, _ ->
                 val entered = pinInput.text?.toString()?.trim().orEmpty()
-                if (entered == ExamConfig.PROCTOR_EXIT_PIN) {
+                if (entered == getActiveExitPin()) {
                     finishAndRemoveTaskSafely()
                 } else {
-                    Toast.makeText(this, "PIN Pengawas salah!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "PIN salah! Tetap berada di ExamBrowser.", Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton("Batal", null)
@@ -371,6 +373,7 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
+            isSystemDialogShowing = false
             enableImmersiveMode()
             runSecurityChecks(fromTouch = false)
         } else if (!isSystemDialogShowing) {
@@ -519,7 +522,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun requestPinScreen() {
-            runOnUiThread { toggleScreenPinning() }
+            runOnUiThread { attemptAutoLockTask(force = true) }
         }
 
         @JavascriptInterface
@@ -529,6 +532,14 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setExamActive(active: Boolean) {
             isExamActiveInWeb = active
+        }
+
+        @JavascriptInterface
+        fun setExitPin(pin: String?) {
+            val clean = pin?.trim().orEmpty()
+            if (clean.length in 4..12) {
+                saveActiveExitPin(clean)
+            }
         }
     }
 }

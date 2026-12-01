@@ -140,6 +140,16 @@ async function handleRemoteExamResetByAdmin() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  // Wajib dibuka melalui ExamBrowser Android (blokir akses browser biasa)
+  if (window.CBT_REQUIRE_EXAMBROWSER !== false && !isInsideNativeExamBrowser()) {
+    const ov = document.getElementById('loading-overlay');
+    if (ov) ov.classList.add('d-none');
+    if (typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
+      Auth.enforceExamBrowserForStudentPage();
+    }
+    return;
+  }
+
   // Validate student session via DB adapter (supports local mock & cloud)
   const authSession = await DB.checkSession('peserta');
   if (!authSession) return;
@@ -814,6 +824,9 @@ async function loadExamSetupAndVerify() {
     // 4. Ambil Pengaturan Umum Ujian (Durasi, Passing Grade, Nilai)
     const settings = await DB.getSettings();
     if (settings) {
+      if (typeof syncNativeExamBrowserExitPin === 'function') {
+        syncNativeExamBrowserExitPin(settings);
+      }
       document.getElementById('dash-duration').innerText = settings.durasi_menit;
       const submitInfoEl = document.getElementById('dash-submit-time-info');
       const parsedDashSubmit = parseSubmitUnlockTimeToday(settings.jam_tombol_selesai);
@@ -976,7 +989,14 @@ async function cetakKartuPesertaPDF() {
 // -------------------------------------------------------------
 
 async function mulaiUjianCBT() {
+  if (window.CBT_REQUIRE_EXAMBROWSER !== false && !isInsideNativeExamBrowser()) {
+    Swal.fire('Akses Ditolak', 'Ujian wajib dikerjakan menggunakan aplikasi resmi ExamBrowser Android.', 'error');
+    return;
+  }
   const settings = await DB.getSettings();
+  if (settings && typeof syncNativeExamBrowserExitPin === 'function') {
+    syncNativeExamBrowserExitPin(settings);
+  }
 
   // Konfirmasi Mata Pelajaran Agama jika paket ini adalah ujian Agama
   if (currentActivePaket && isAgamaPaket(currentActivePaket.nama_paket)) {
@@ -2329,13 +2349,22 @@ function isInsideNativeExamBrowser() {
       return Boolean(window.AndroidExamBrowser.isExamBrowser());
     }
   } catch (e) {}
-  return /SMKN1LpgExamBrowser/i.test(navigator.userAgent || '');
+  return false;
 }
 
 function syncNativeExamBrowserState(active) {
   try {
     if (window.AndroidExamBrowser && typeof window.AndroidExamBrowser.setExamActive === 'function') {
       window.AndroidExamBrowser.setExamActive(Boolean(active));
+    }
+  } catch (e) {}
+}
+
+function syncNativeExamBrowserExitPin(settings) {
+  try {
+    const pin = settings && settings.exambrowser_pin ? String(settings.exambrowser_pin).trim() : '';
+    if (pin && window.AndroidExamBrowser && typeof window.AndroidExamBrowser.setExitPin === 'function') {
+      window.AndroidExamBrowser.setExitPin(pin);
     }
   } catch (e) {}
 }

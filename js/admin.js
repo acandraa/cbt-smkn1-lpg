@@ -810,6 +810,10 @@ async function loadSettings() {
       const randEl = document.getElementById('settings-exam-randomize');
       if (randEl) randEl.checked = Boolean(data.acak_soal);
     }
+    const ebPinEl = document.getElementById('settings-exambrowser-pin');
+    if (ebPinEl) {
+      ebPinEl.value = (data.exambrowser_pin && String(data.exambrowser_pin).trim()) ? String(data.exambrowser_pin).trim() : '123456';
+    }
   } catch (err) {
     console.error("Gagal memuat pengaturan:", err);
   } finally {
@@ -828,9 +832,16 @@ async function handleSettingsUpdate(e) {
   const token = document.getElementById('settings-exam-token').value;
   const useToken = document.getElementById('settings-exam-use-token').checked;
   const randomize = document.getElementById('settings-exam-randomize').checked;
+  const ebPinInput = document.getElementById('settings-exambrowser-pin');
+  const rawEbPin = ebPinInput ? String(ebPinInput.value || '').trim() : '';
+  const ebPin = rawEbPin || '123456';
+  if (ebPin.length < 4) {
+    Swal.fire('PIN Terlalu Pendek', 'PIN Keluar ExamBrowser minimal 4 karakter.', 'warning');
+    return;
+  }
 
   try {
-    await DB.saveSettings(duration, passing, showScore, token, useToken, randomize, jamSelesai || null);
+    await DB.saveSettings(duration, passing, showScore, token, useToken, randomize, jamSelesai || null, ebPin);
     Swal.fire('Berhasil', 'Pengaturan Ujian disimpan.', 'success');
     await loadSettings();
   } catch (err) {
@@ -924,7 +935,8 @@ function startTokenAutoRotateLoop() {
         const showScore = examSettings && examSettings.tampilkan_nilai !== undefined ? examSettings.tampilkan_nilai : true;
         const useToken = examSettings && examSettings.token_aktif !== undefined ? examSettings.token_aktif : false;
         const randomize = examSettings && examSettings.acak_soal !== undefined ? examSettings.acak_soal : true;
-        await DB.saveSettings(duration, passing, showScore, state.token, useToken, randomize, jamSelesai);
+        const ebPin = (examSettings && examSettings.exambrowser_pin) ? String(examSettings.exambrowser_pin).trim() : null;
+        await DB.saveSettings(duration, passing, showScore, state.token, useToken, randomize, jamSelesai, ebPin);
       } catch (e) {}
     }
   };
@@ -968,6 +980,8 @@ async function quickRotateTokenPembebas() {
     const useToken = useTokenEl ? useTokenEl.checked : (examSettings?.token_aktif ?? false);
     const randEl = document.getElementById('settings-exam-randomize');
     const randomize = randEl ? randEl.checked : (examSettings?.acak_soal ?? true);
+    const ebPinInput = document.getElementById('settings-exambrowser-pin');
+    const ebPin = (ebPinInput && ebPinInput.value.trim()) ? ebPinInput.value.trim() : (examSettings?.exambrowser_pin || null);
 
     const nowIso = new Date().toISOString();
     examSettings = {
@@ -979,12 +993,13 @@ async function quickRotateTokenPembebas() {
       token_ujian: newToken,
       token_aktif: useToken,
       acak_soal: randomize,
+      exambrowser_pin: ebPin || '123456',
       updated_at: nowIso
     };
     lastSyncedTokenValue = newToken;
     startTokenAutoRotateLoop();
 
-    await DB.saveSettings(duration, passing, showScore, newToken, useToken, randomize, jamSelesai);
+    await DB.saveSettings(duration, passing, showScore, newToken, useToken, randomize, jamSelesai, ebPin);
 
     Swal.fire({
       toast: true,

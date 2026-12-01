@@ -1508,6 +1508,18 @@
                     </div>
                   </div>
 
+                  <div class="mb-3">
+                    <label for="settings-exambrowser-pin" class="form-label fw-semibold">PIN Keluar
+                      ExamBrowser Android</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-phone-lock"></i></span>
+                      <input type="text" class="form-control fw-bold font-monospace" id="settings-exambrowser-pin"
+                        minlength="4" maxlength="12" placeholder="Contoh: 123456" autocomplete="off">
+                    </div>
+                    <div class="form-text">PIN ini ditentukan oleh Admin/Panitia untuk keluar dari aplikasi
+                      <strong>ExamBrowser Android</strong>. Otomatis tersinkron ke HP peserta saat login ujian.</div>
+                  </div>
+
                   <div class="mb-3 form-check form-switch">
                     <input class="form-check-input" type="checkbox" role="switch" id="settings-exam-use-token">
                     <label class="form-check-label fw-semibold" for="settings-exam-use-token">Wajibkan Token Saat
@@ -2787,11 +2799,11 @@ Jawaban: B"></textarea>
   <!-- CBT Modules -->
   <script src="js/config.js?v=93"></script>
   <script src="js/supabase-config.js?v=93"></script>
-  <script src="js/db-adapter.js?v=93"></script>
+  <script src="js/db-adapter.js?v=94"></script>
   <script src="js/auth.js?v=93"></script>
   <script src="js/excel-helpers.js?v=93"></script>
   <script src="js/templates.js?v=93"></script>
-  <script src="js/admin.js?v=93"></script>
+  <script src="js/admin.js?v=94"></script>
   <script>
     // Dark mode logic
     const themeToggleBtn = document.getElementById('theme-toggle-admin');

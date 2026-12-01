@@ -46,17 +46,6 @@
                 android:textStyle="bold" />
 
             <Button
-                android:id="@+id/btn_pin_screen"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/btn_pin_screen"
-                android:textColor="@color/cbt_warning"
-                android:textSize="12sp" />
-
-            <Button
                 android:id="@+id/btn_reload"
                 style="@style/Widget.MaterialComponents.Button.TextButton"
                 android:layout_width="wrap_content"
