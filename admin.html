@@ -18,10 +18,12 @@
       cursor: pointer;
       transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
+
     .kesiapan-kpi-card:hover {
       transform: translateY(-2px);
       box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
     }
+
     .kesiapan-matrix-table th.sticky-col,
     .kesiapan-matrix-table td.sticky-col {
       position: sticky;
@@ -30,14 +32,17 @@
       background-color: var(--bs-body-bg, #ffffff);
       box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
     }
+
     .kesiapan-matrix-table thead th.sticky-col {
       z-index: 4;
       background-color: #f8f9fa;
     }
+
     .kesiapan-cell-btn {
       cursor: pointer;
       transition: filter 0.12s ease;
     }
+
     .kesiapan-cell-btn:hover {
       filter: brightness(0.95);
     }
@@ -145,7 +150,8 @@
             <li class="nav-item" id="nav-item-kesiapan">
               <a class="admin-nav-link" href="#" onclick="switchTab('kesiapan')">
                 <i class="bi bi-clipboard2-check-fill"></i> Monitoring Kesiapan
-                <span class="badge bg-danger rounded-pill ms-auto d-none" id="nav-badge-kesiapan" style="font-size: 0.65rem;">0</span>
+                <span class="badge bg-danger rounded-pill ms-auto d-none" id="nav-badge-kesiapan"
+                  style="font-size: 0.65rem;">0</span>
               </a>
             </li>
             <li class="nav-item" id="nav-item-soal">
@@ -339,7 +345,8 @@
               </div>
               <div class="d-flex align-items-center flex-wrap gap-2">
                 <div id="monitor-active-class-pill" class="d-none">
-                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill">
+                  <span
+                    class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill">
                     Kelas: <strong id="monitor-active-class-name">-</strong>
                     <button type="button" class="btn-close btn-close-sm ms-2" style="font-size: 0.65rem;"
                       onclick="clearMonitoringClassFilter()"></button>
@@ -582,16 +589,21 @@
 
         <!-- SECTION: PENGAWAS RUANG UJIAN (TANPA LOGIN & TANPA SETTING ADMIN) -->
         <section id="sec-pengawas" class="d-none">
-          <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-4 border-bottom">
+          <div
+            class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-4 border-bottom">
             <div>
-              <h1 class="h2 text-dark mb-1"><i class="bi bi-shield-check text-primary me-2"></i>Aplikasi Pengawas Ruang (Tanpa Login)</h1>
-              <p class="text-muted small mb-0">Tidak perlu atur akun satu-satu. Cukup bagikan link di bawah ke grup WhatsApp Guru Pengawas.</p>
+              <h1 class="h2 text-dark mb-1"><i class="bi bi-shield-check text-primary me-2"></i>Aplikasi Pengawas Ruang
+                (Tanpa Login)</h1>
+              <p class="text-muted small mb-0">Tidak perlu atur akun satu-satu. Cukup bagikan link di bawah ke grup
+                WhatsApp Guru Pengawas.</p>
             </div>
             <div class="btn-toolbar mb-2 mb-md-0 gap-2 flex-wrap">
-              <a href="pengawas.html?v=93" target="_blank" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+              <a href="pengawas.html?v=93" target="_blank"
+                class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold shadow-sm">
                 <i class="bi bi-box-arrow-up-right me-1"></i> Buka Aplikasi Pengawas
               </a>
-              <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm" onclick="copyPortalPengawasUrl()">
+              <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm"
+                onclick="copyPortalPengawasUrl()">
                 <i class="bi bi-whatsapp me-1"></i> Salin Link ke Grup WA Guru
               </button>
             </div>
@@ -600,29 +612,38 @@
           <div class="glass-card p-4 mb-4 border-start border-4 border-success">
             <div class="row g-4 align-items-center">
               <div class="col-md-8">
-                <h5 class="fw-bold text-dark mb-2"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Langsung Pakai — Tanpa Login &amp; Tanpa Setting</h5>
+                <h5 class="fw-bold text-dark mb-2"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Langsung
+                  Pakai — Tanpa Login &amp; Tanpa Setting</h5>
                 <p class="text-muted small mb-3">
-                  Begitu Bapak/Ibu Guru membuka link aplikasi pengawas di HP, langsung muncul tombol daftar kelas (<strong>Kelas X, XI, XII</strong>). Pengawas cukup <strong>mengetuk 1 atau beberapa kelas sekaligus</strong> yang ada di ruangannya, maka daftar siswa kelas tersebut beserta <strong>Token Pembebas Live</strong>, tombol <strong>Buka Kunci</strong>, &amp; <strong>Pindah HP</strong> langsung tampil.
+                  Begitu Bapak/Ibu Guru membuka link aplikasi pengawas di HP, langsung muncul tombol daftar kelas
+                  (<strong>Kelas X, XI, XII</strong>). Pengawas cukup <strong>mengetuk 1 atau beberapa kelas
+                    sekaligus</strong> yang ada di ruangannya, maka daftar siswa kelas tersebut beserta <strong>Token
+                    Pembebas Live</strong>, tombol <strong>Buka Kunci</strong>, &amp; <strong>Pindah HP</strong>
+                  langsung tampil.
                 </p>
                 <div class="input-group mb-3">
-                  <span class="input-group-text bg-light fw-semibold"><i class="bi bi-link-45deg me-1"></i>Link Pengawas:</span>
+                  <span class="input-group-text bg-light fw-semibold"><i class="bi bi-link-45deg me-1"></i>Link
+                    Pengawas:</span>
                   <input type="text" class="form-control font-monospace bg-white" id="inp-direct-pengawas-url" readonly>
                   <button class="btn btn-success fw-semibold" type="button" onclick="copyPortalPengawasUrl()">
                     <i class="bi bi-whatsapp me-1"></i> Salin Pesan WA
                   </button>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                  <a href="pengawas.html?v=93" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold">
+                  <a href="pengawas.html?v=93" target="_blank"
+                    class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold">
                     <i class="bi bi-phone me-1"></i> Coba Buka Tampilan Pengawas
                   </a>
-                  <button class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-bold" type="button" onclick="cetakKartuPengawasRuang()">
+                  <button class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-bold" type="button"
+                    onclick="cetakKartuPengawasRuang()">
                     <i class="bi bi-qr-code me-1"></i> Cetak Lembar QR Meja Pengawas
                   </button>
                 </div>
               </div>
               <div class="col-md-4 text-center">
                 <div class="p-3 border rounded-4 bg-white d-inline-block shadow-sm">
-                  <img id="img-qr-direct-pengawas" src="" alt="QR Aplikasi Pengawas" style="width: 140px; height: 140px;">
+                  <img id="img-qr-direct-pengawas" src="" alt="QR Aplikasi Pengawas"
+                    style="width: 140px; height: 140px;">
                   <div class="small fw-bold text-dark mt-2">Scan Kamera HP Guru</div>
                 </div>
               </div>
@@ -640,7 +661,8 @@
                 (Manual / Excel / AI) dan mengunduh nilai sesuai mapel yang ditentukan Admin.</p>
             </div>
             <div class="btn-toolbar mb-2 mb-md-0 gap-2">
-              <a href="daftar-guru.html" target="_blank" class="btn btn-outline-success btn-sm rounded-pill px-3" title="Buka dan bagikan link halaman rekap guru publik tanpa perlu login">
+              <a href="daftar-guru.html" target="_blank" class="btn btn-outline-success btn-sm rounded-pill px-3"
+                title="Buka dan bagikan link halaman rekap guru publik tanpa perlu login">
                 <i class="bi bi-share me-1"></i> Bagikan Link Publik (Tanpa Login)
               </a>
               <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="loadGuru()">
@@ -780,12 +802,16 @@
                 <button class="btn btn-primary btn-sm w-100 mb-2" id="btn-create-paket" onclick="openPaketForm()">
                   <i class="bi bi-plus-circle me-1"></i> Buat Paket Baru
                 </button>
-                <div class="d-flex justify-content-between align-items-center mb-2 small text-muted gap-2 flex-wrap" id="paket-guru-group-toolbar">
-                  <span class="text-nowrap" id="paket-guru-group-summary"><i class="bi bi-people me-1"></i>Dikelompokkan per Guru</span>
+                <div class="d-flex justify-content-between align-items-center mb-2 small text-muted gap-2 flex-wrap"
+                  id="paket-guru-group-toolbar">
+                  <span class="text-nowrap" id="paket-guru-group-summary"><i class="bi bi-people me-1"></i>Dikelompokkan
+                    per Guru</span>
                   <div class="d-flex align-items-center gap-2 text-nowrap">
-                    <button type="button" class="btn btn-link btn-sm text-decoration-none p-0" style="font-size: 0.74rem;" onclick="toggleAllGuruPaketGroups(true)">Buka Semua</button>
+                    <button type="button" class="btn btn-link btn-sm text-decoration-none p-0"
+                      style="font-size: 0.74rem;" onclick="toggleAllGuruPaketGroups(true)">Buka Semua</button>
                     <span class="text-muted">&bull;</span>
-                    <button type="button" class="btn btn-link btn-sm text-decoration-none text-secondary p-0" style="font-size: 0.74rem;" onclick="toggleAllGuruPaketGroups(false)">Tutup Semua</button>
+                    <button type="button" class="btn btn-link btn-sm text-decoration-none text-secondary p-0"
+                      style="font-size: 0.74rem;" onclick="toggleAllGuruPaketGroups(false)">Tutup Semua</button>
                   </div>
                 </div>
                 <div id="paket-list-container" style="max-height: 600px; overflow-y: auto; padding-right: 4px;">
@@ -1111,18 +1137,21 @@
 
         <!-- SECTION: MONITORING KESIAPAN GURU & KELAS -->
         <section id="sec-kesiapan" class="d-none">
-          <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+          <div
+            class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
             <div>
-              <h1 class="h2 text-dark mb-0"><i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Monitoring Kesiapan Mapel &amp; Soal</h1>
-              <p class="text-muted small mb-0 mt-1">Pantau guru yang belum mengatur mapel / input soal dan rombel kelas yang belum mendapatkan paket ujian</p>
+              <h1 class="h2 text-dark mb-0"><i class="bi bi-clipboard2-check-fill text-primary me-2"></i>Monitoring
+                Kesiapan Mapel &amp; Soal</h1>
+              <p class="text-muted small mb-0 mt-1">Pantau guru yang belum mengatur mapel / input soal dan rombel kelas
+                yang belum mendapatkan paket ujian</p>
             </div>
             <div class="btn-toolbar mb-2 mb-md-0 gap-2 flex-wrap">
               <button class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold" id="btn-refresh-kesiapan"
                 onclick="loadKesiapanMonitoring(true)">
                 <i class="bi bi-arrow-clockwise me-1"></i> Refresh &amp; Hitung Soal
               </button>
-              <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold"
-                onclick="copyKesiapanWaRecap('auto')" title="Salin rekap rapi untuk ditempel ke Grup WhatsApp Guru">
+              <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold" onclick="copyKesiapanWaRecap('auto')"
+                title="Salin rekap rapi untuk ditempel ke Grup WhatsApp Guru">
                 <i class="bi bi-whatsapp me-1"></i> Salin Rekap WA
               </button>
               <button class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold"
@@ -1133,7 +1162,8 @@
           </div>
 
           <!-- Status Loading Hitung Soal -->
-          <div id="kesiapan-sync-banner" class="alert alert-info border-0 shadow-sm py-2 px-3 small d-none align-items-center gap-2 mb-3">
+          <div id="kesiapan-sync-banner"
+            class="alert alert-info border-0 shadow-sm py-2 px-3 small d-none align-items-center gap-2 mb-3">
             <span class="spinner-border spinner-border-sm text-primary"></span>
             <span id="kesiapan-sync-text">Sedang menghitung jumlah butir soal per paket di database...</span>
           </div>
@@ -1142,12 +1172,14 @@
           <div class="row g-3 mb-4">
             <div class="col-sm-6 col-xl-3">
               <div class="glass-card p-3 kesiapan-kpi-card border-start border-4 border-danger"
-                onclick="jumpKesiapanFilter('guru', 'NO_MAPEL')" title="Klik untuk melihat daftar guru yang belum mengatur mapel">
+                onclick="jumpKesiapanFilter('guru', 'NO_MAPEL')"
+                title="Klik untuk melihat daftar guru yang belum mengatur mapel">
                 <div class="d-flex align-items-center justify-content-between">
                   <div>
                     <div class="text-muted small fw-semibold text-uppercase mb-1">Guru Belum Atur Mapel</div>
                     <h3 class="fw-bold mb-0 text-danger" id="kesiapan-stat-guru-nomapel">0</h3>
-                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-guru-nomapel-sub">Akun tanpa tugas mengajar</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-guru-nomapel-sub">Akun tanpa
+                      tugas mengajar</div>
                   </div>
                   <div class="avatar-circle" style="background-color: rgba(220, 53, 69, 0.12); color: #dc3545;">
                     <i class="bi bi-person-x-fill fs-4"></i>
@@ -1157,12 +1189,14 @@
             </div>
             <div class="col-sm-6 col-xl-3">
               <div class="glass-card p-3 kesiapan-kpi-card border-start border-4 border-warning"
-                onclick="jumpKesiapanFilter('guru', 'ZERO_SOAL')" title="Klik untuk melihat guru yang soalnya masih 0 / belum lengkap">
+                onclick="jumpKesiapanFilter('guru', 'ZERO_SOAL')"
+                title="Klik untuk melihat guru yang soalnya masih 0 / belum lengkap">
                 <div class="d-flex align-items-center justify-content-between">
                   <div>
                     <div class="text-muted small fw-semibold text-uppercase mb-1">Guru Soal 0 / Kurang</div>
                     <h3 class="fw-bold mb-0 text-warning-emphasis" id="kesiapan-stat-guru-nosoal">0</h3>
-                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-guru-nosoal-sub">Belum ada paket atau masih 0 soal</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-guru-nosoal-sub">Belum ada
+                      paket atau masih 0 soal</div>
                   </div>
                   <div class="avatar-circle" style="background-color: rgba(255, 193, 7, 0.18); color: #997404;">
                     <i class="bi bi-hourglass-split fs-4"></i>
@@ -1172,12 +1206,14 @@
             </div>
             <div class="col-sm-6 col-xl-3">
               <div class="glass-card p-3 kesiapan-kpi-card border-start border-4 border-success"
-                onclick="jumpKesiapanFilter('guru', 'READY')" title="Klik untuk melihat guru yang semua paket soalnya sudah siap">
+                onclick="jumpKesiapanFilter('guru', 'READY')"
+                title="Klik untuk melihat guru yang semua paket soalnya sudah siap">
                 <div class="d-flex align-items-center justify-content-between">
                   <div>
                     <div class="text-muted small fw-semibold text-uppercase mb-1">Guru Siap Ujian</div>
                     <h3 class="fw-bold mb-0 text-success" id="kesiapan-stat-guru-siap">0</h3>
-                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-guru-siap-sub">Semua paket sudah terisi soal</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-guru-siap-sub">Semua paket
+                      sudah terisi soal</div>
                   </div>
                   <div class="avatar-circle" style="background-color: rgba(25, 135, 84, 0.12); color: #198754;">
                     <i class="bi bi-check-circle-fill fs-4"></i>
@@ -1187,12 +1223,14 @@
             </div>
             <div class="col-sm-6 col-xl-3">
               <div class="glass-card p-3 kesiapan-kpi-card border-start border-4 border-primary"
-                onclick="jumpKesiapanFilter('kelas', 'ISSUES')" title="Klik untuk membuka Matriks Kelas yang belum mendapat mapel">
+                onclick="jumpKesiapanFilter('kelas', 'ISSUES')"
+                title="Klik untuk membuka Matriks Kelas yang belum mendapat mapel">
                 <div class="d-flex align-items-center justify-content-between">
                   <div>
                     <div class="text-muted small fw-semibold text-uppercase mb-1">Kelas Belum Lengkap</div>
                     <h3 class="fw-bold mb-0 text-primary" id="kesiapan-stat-kelas-kurang">0</h3>
-                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-kelas-kurang-sub">Rombel masih kurang mapel / 0 soal</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="kesiapan-stat-kelas-kurang-sub">Rombel masih
+                      kurang mapel / 0 soal</div>
                   </div>
                   <div class="avatar-circle" style="background-color: rgba(13, 110, 253, 0.12); color: #0d6efd;">
                     <i class="bi bi-building-exclamation fs-4"></i>
@@ -1207,8 +1245,8 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
               <ul class="nav nav-pills gap-2" id="kesiapan-subtabs">
                 <li class="nav-item">
-                  <button type="button" class="nav-link active fw-semibold rounded-pill px-3" id="btn-subtab-kesiapan-guru"
-                    onclick="switchKesiapanSubTab('guru')">
+                  <button type="button" class="nav-link active fw-semibold rounded-pill px-3"
+                    id="btn-subtab-kesiapan-guru" onclick="switchKesiapanSubTab('guru')">
                     <i class="bi bi-person-badge me-1"></i> Monitoring Kesiapan Guru
                     <span class="badge bg-danger ms-1 rounded-pill" id="badge-subtab-guru-issues">0</span>
                   </button>
@@ -1270,7 +1308,8 @@
                   <tbody id="tbody-kesiapan-guru">
                     <tr>
                       <td colspan="6" class="text-center py-4 text-muted">
-                        <span class="spinner-border spinner-border-sm me-2 text-primary"></span>Memuat analisis kesiapan guru...
+                        <span class="spinner-border spinner-border-sm me-2 text-primary"></span>Memuat analisis kesiapan
+                        guru...
                       </td>
                     </tr>
                   </tbody>
@@ -1298,8 +1337,8 @@
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                  <select class="form-select form-select-sm" id="kesiapan-kelas-jurusan" style="width: auto; min-width: 145px;"
-                    onchange="renderKesiapanKelasMatrix()">
+                  <select class="form-select form-select-sm" id="kesiapan-kelas-jurusan"
+                    style="width: auto; min-width: 145px;" onchange="renderKesiapanKelasMatrix()">
                     <option value="">Semua Jurusan</option>
                   </select>
                   <div class="form-check form-switch mb-0 ms-1">
@@ -1309,8 +1348,8 @@
                       Hanya Kelas Bermasalah
                     </label>
                   </div>
-                  <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3"
-                    data-bs-toggle="collapse" data-bs-target="#collapse-target-mapel-wajib">
+                  <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" data-bs-toggle="collapse"
+                    data-bs-target="#collapse-target-mapel-wajib">
                     <i class="bi bi-list-check me-1"></i> Target Mapel Wajib
                   </button>
                   <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3"
@@ -1327,10 +1366,14 @@
                     <div>
                       <h6 class="fw-bold mb-1 text-dark">
                         <i class="bi bi-bookmark-plus-fill text-primary me-1"></i>
-                        Target Mapel Wajib Tambahan — <span id="kesiapan-target-tingkat-label" class="text-primary">Tingkat X</span>
+                        Target Mapel Wajib Tambahan — <span id="kesiapan-target-tingkat-label"
+                          class="text-primary">Tingkat X</span>
                       </h6>
                       <p class="small text-muted mb-0">
-                        Secara default, sistem sudah mendeteksi otomatis mapel umum &amp; kejuruan dari perbandingan antar kelas setingkat. Tambahkan nama mapel di sini jika ada mapel wajib yang <strong>sama sekali belum dibuat oleh satu guru pun</strong> di tingkat ini (contoh: <em>Seni Budaya, Bahasa Daerah</em>).
+                        Secara default, sistem sudah mendeteksi otomatis mapel umum &amp; kejuruan dari perbandingan
+                        antar kelas setingkat. Tambahkan nama mapel di sini jika ada mapel wajib yang <strong>sama
+                          sekali belum dibuat oleh satu guru pun</strong> di tingkat ini (contoh: <em>Seni Budaya,
+                          Bahasa Daerah</em>).
                       </p>
                     </div>
                   </div>
@@ -1352,8 +1395,10 @@
               <!-- Legenda -->
               <div class="d-flex flex-wrap align-items-center gap-2 small mb-2 px-1">
                 <span class="fw-semibold text-muted me-1">Keterangan:</span>
-                <span class="badge bg-success-subtle text-success border border-success-subtle">✅ Siap (&gt; 0 Soal)</span>
-                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">⚠️ 0 Soal / Belum Ada Paket</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">✅ Siap (&gt; 0
+                  Soal)</span>
+                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">⚠️ 0 Soal / Belum Ada
+                  Paket</span>
                 <span class="badge bg-danger-subtle text-danger border border-danger-subtle">❌ Belum Dapat Mapel</span>
                 <span class="badge bg-danger text-white">🔥 Ganda / Tabrakan</span>
                 <span class="badge bg-light text-muted border">— Bukan Jurusannya / Opsional</span>
@@ -1361,7 +1406,8 @@
 
               <!-- Matriks Kelas x Mapel -->
               <div class="table-responsive border rounded-3 bg-white" style="max-height: 540px; overflow: auto;">
-                <table class="table table-bordered table-sm align-middle mb-0 kesiapan-matrix-table" id="table-kesiapan-kelas-matrix">
+                <table class="table table-bordered table-sm align-middle mb-0 kesiapan-matrix-table"
+                  id="table-kesiapan-kelas-matrix">
                   <thead class="table-light sticky-top" id="thead-kesiapan-kelas">
                     <tr>
                       <th class="sticky-col px-3 py-2">Kelas / Rombel</th>
@@ -1423,15 +1469,19 @@
                   </div>
 
                   <div class="mb-3">
-                    <label for="settings-exam-submit-time" class="form-label fw-semibold">Jam Muncul Tombol Selesai</label>
+                    <label for="settings-exam-submit-time" class="form-label fw-semibold">Jam Muncul Tombol
+                      Selesai</label>
                     <div class="input-group">
                       <span class="input-group-text"><i class="bi bi-clock"></i></span>
                       <input type="time" class="form-control" id="settings-exam-submit-time">
-                      <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('settings-exam-submit-time').value=''" title="Kosongkan (Tanpa Batas Jam)">
+                      <button type="button" class="btn btn-outline-secondary"
+                        onclick="document.getElementById('settings-exam-submit-time').value=''"
+                        title="Kosongkan (Tanpa Batas Jam)">
                         <i class="bi bi-x-lg"></i>
                       </button>
                     </div>
-                    <div class="form-text">Contoh: isi <code>08:45</code> agar tombol <strong>Selesai Ujian</strong> baru aktif pukul 08:45. Kosongkan jika boleh selesai kapan saja.</div>
+                    <div class="form-text">Contoh: isi <code>08:45</code> agar tombol <strong>Selesai Ujian</strong>
+                      baru aktif pukul 08:45. Kosongkan jika boleh selesai kapan saja.</div>
                   </div>
 
                   <hr class="my-4">
@@ -1489,11 +1539,15 @@
             <div class="col-md-6">
               <div class="glass-card p-4">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                  <h5 class="fw-bold mb-0 text-warning"><i class="bi bi-database-fill-gear me-2"></i>Backup &amp; Restore (5 Server)</h5>
-                  <span class="badge bg-warning-subtle text-dark border border-warning-subtle" id="badge-backup-shard-info">Multi-Server Ready</span>
+                  <h5 class="fw-bold mb-0 text-warning"><i class="bi bi-database-fill-gear me-2"></i>Backup &amp;
+                    Restore (5 Server)</h5>
+                  <span class="badge bg-warning-subtle text-dark border border-warning-subtle"
+                    id="badge-backup-shard-info">Multi-Server Ready</span>
                 </div>
                 <p class="small text-muted mb-3">
-                  Cadangkan <strong>seluruh data</strong> (Peserta, Guru, Jurusan, Kelas, Paket, Bank Soal, Pengaturan, &amp; Hasil Ujian) dari ke-5 server ke 1 file JSON, lalu pulihkan sekaligus <strong>langsung membagi rata/per jurusan ke 5 server</strong>.
+                  Cadangkan <strong>seluruh data</strong> (Peserta, Guru, Jurusan, Kelas, Paket, Bank Soal, Pengaturan,
+                  &amp; Hasil Ujian) dari ke-5 server ke 1 file JSON, lalu pulihkan sekaligus <strong>langsung membagi
+                    rata/per jurusan ke 5 server</strong>.
                 </p>
                 <div class="row g-2 mb-2">
                   <div class="col-6">
@@ -1760,12 +1814,15 @@
           <div class="alert alert-info border-0 bg-info-subtle text-dark rounded-3 mb-4">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
               <div>
-                <h6 class="fw-bold mb-1"><i class="bi bi-info-circle-fill text-info me-2"></i>Format Penulisan Soal Word</h6>
+                <h6 class="fw-bold mb-1"><i class="bi bi-info-circle-fill text-info me-2"></i>Format Penulisan Soal Word
+                </h6>
                 <p class="small mb-0">
-                  Sistem otomatis mengenali nomor soal (1., 2., dst), pertanyaan, pilihan <strong>A, B, C, D, E</strong>, dan baris <strong>Kunci: [A-E]</strong> atau <strong>Jawaban: [A-E]</strong>.
+                  Sistem otomatis mengenali nomor soal (1., 2., dst), pertanyaan, pilihan <strong>A, B, C, D,
+                    E</strong>, dan baris <strong>Kunci: [A-E]</strong> atau <strong>Jawaban: [A-E]</strong>.
                 </p>
               </div>
-              <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#formatWordExampleCollapse">
+              <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse"
+                data-bs-target="#formatWordExampleCollapse">
                 <i class="bi bi-eye me-1"></i>Lihat Contoh Format
               </button>
             </div>
@@ -1790,11 +1847,15 @@
                 D. Perangkat keras printer<br>
                 E. Sistem operasi ponsel<br><br>
                 4. Berdasarkan teks tersebut, di bidang apa AI berkembang pesat?<br>
-                A. Pertanian &nbsp;&nbsp; B. Pendidikan &nbsp;&nbsp; C. Pertambangan &nbsp;&nbsp; D. Perikanan &nbsp;&nbsp; E. Perhutanan<br>
+                A. Pertanian &nbsp;&nbsp; B. Pendidikan &nbsp;&nbsp; C. Pertambangan &nbsp;&nbsp; D. Perikanan
+                &nbsp;&nbsp; E. Perhutanan<br>
                 Kunci: B
               </div>
               <div class="small text-muted mt-2">
-                <em>*Tips: Untuk <strong>Soal Cerita / Wacana (B. Indonesia & B. Inggris)</strong>, cukup tulis kalimat seperti <code>Bacalah teks berikut untuk soal nomor 3 s.d. 4!</code> atau <code>Read the following text for questions 3 to 4!</code> diikuti teks ceritanya — sistem otomatis menyematkan kotak wacana tersebut ke semua nomor soal terkait zodat tetap aman walau soal diacak.</em>
+                <em>*Tips: Untuk <strong>Soal Cerita / Wacana (B. Indonesia & B. Inggris)</strong>, cukup tulis kalimat
+                  seperti <code>Bacalah teks berikut untuk soal nomor 3 s.d. 4!</code> atau
+                  <code>Read the following text for questions 3 to 4!</code> diikuti teks ceritanya — sistem otomatis
+                  menyematkan kotak wacana tersebut ke semua nomor soal terkait zodat tetap aman walau soal diacak.</em>
               </div>
             </div>
           </div>
@@ -1802,12 +1863,14 @@
           <!-- Nav Tabs: Copy-Paste vs Upload .docx -->
           <ul class="nav nav-pills nav-fill mb-3 p-1 bg-light rounded-3" id="wordImportTabs" role="tablist">
             <li class="nav-item" role="presentation">
-              <button class="nav-link active fw-bold py-2 rounded-3" id="tab-word-paste" data-bs-toggle="pill" data-bs-target="#panel-word-paste" type="button" role="tab">
+              <button class="nav-link active fw-bold py-2 rounded-3" id="tab-word-paste" data-bs-toggle="pill"
+                data-bs-target="#panel-word-paste" type="button" role="tab">
                 <i class="bi bi-clipboard2-check me-2"></i>1. Tempel Teks Word (Copy-Paste)
               </button>
             </li>
             <li class="nav-item" role="presentation">
-              <button class="nav-link fw-bold py-2 rounded-3" id="tab-word-file" data-bs-toggle="pill" data-bs-target="#panel-word-file" type="button" role="tab">
+              <button class="nav-link fw-bold py-2 rounded-3" id="tab-word-file" data-bs-toggle="pill"
+                data-bs-target="#panel-word-file" type="button" role="tab">
                 <i class="bi bi-upload me-2"></i>2. Upload Berkas Word (.docx)
               </button>
             </li>
@@ -1821,10 +1884,12 @@
                   Tempel naskah soal dari Word di kotak ini (Ctrl + V):
                 </label>
                 <div class="d-flex gap-2">
-                  <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 py-1" style="font-size: 0.8rem;" onclick="loadSampleWordText()">
+                  <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 py-1"
+                    style="font-size: 0.8rem;" onclick="loadSampleWordText()">
                     <i class="bi bi-magic me-1"></i>Isi Contoh Soal
                   </button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1" style="font-size: 0.8rem;" onclick="clearWordRawInput()">
+                  <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1"
+                    style="font-size: 0.8rem;" onclick="clearWordRawInput()">
                     <i class="bi bi-x-circle me-1"></i>Bersihkan
                   </button>
                 </div>
@@ -1848,12 +1913,16 @@ Jawaban: B"></textarea>
 
             <!-- Tab Panel 2: Upload File .docx -->
             <div class="tab-pane fade" id="panel-word-file" role="tabpanel">
-              <div class="border border-2 border-dashed rounded-3 p-4 text-center bg-light" id="drop-area-word" style="border-style: dashed !important; border-color: #cbd5e1 !important;">
+              <div class="border border-2 border-dashed rounded-3 p-4 text-center bg-light" id="drop-area-word"
+                style="border-style: dashed !important; border-color: #cbd5e1 !important;">
                 <i class="bi bi-file-earmark-word text-primary fs-1 mb-2 d-block"></i>
                 <h6 class="fw-bold mb-1">Pilih Berkas Naskah Soal (.docx)</h6>
-                <p class="text-muted small mb-3">Tarik &amp; lepas berkas Word Anda ke sini, atau klik tombol di bawah</p>
-                <input type="file" id="word-file-input" class="d-none" accept=".docx" onchange="handleWordFileUpload(this)">
-                <button type="button" class="btn btn-primary btn-sm rounded-pill px-4" onclick="document.getElementById('word-file-input').click()">
+                <p class="text-muted small mb-3">Tarik &amp; lepas berkas Word Anda ke sini, atau klik tombol di bawah
+                </p>
+                <input type="file" id="word-file-input" class="d-none" accept=".docx"
+                  onchange="handleWordFileUpload(this)">
+                <button type="button" class="btn btn-primary btn-sm rounded-pill px-4"
+                  onclick="document.getElementById('word-file-input').click()">
                   <i class="bi bi-folder2-open me-1"></i>Pilih Berkas .docx
                 </button>
                 <div class="small fw-semibold text-primary mt-2" id="word-file-name-label"></div>
@@ -1862,7 +1931,8 @@ Jawaban: B"></textarea>
           </div>
 
           <div class="text-center mb-4">
-            <button type="button" class="btn btn-primary fw-bold px-4 py-2 shadow-sm rounded-pill" onclick="triggerParseWordText()">
+            <button type="button" class="btn btn-primary fw-bold px-4 py-2 shadow-sm rounded-pill"
+              onclick="triggerParseWordText()">
               <i class="bi bi-lightning-charge-fill me-1"></i>Proses &amp; Pratinjau Soal
             </button>
           </div>
@@ -1877,7 +1947,8 @@ Jawaban: B"></textarea>
                 <div class="d-flex gap-2 flex-wrap align-items-center">
                   <span class="badge bg-primary px-3 py-2 rounded-pill" id="badge-word-total">0 Soal</span>
                   <span class="badge bg-success px-3 py-2 rounded-pill" id="badge-word-kunci-ok">0 Kunci Lengkap</span>
-                  <span class="badge bg-warning text-dark px-3 py-2 rounded-pill" id="badge-word-kunci-missing">0 Kunci Belum Ada</span>
+                  <span class="badge bg-warning text-dark px-3 py-2 rounded-pill" id="badge-word-kunci-missing">0 Kunci
+                    Belum Ada</span>
                 </div>
               </div>
               <div class="small text-muted">
@@ -1893,7 +1964,8 @@ Jawaban: B"></textarea>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-          <button type="button" class="btn btn-success fw-bold px-4" id="btn-save-word-import" disabled onclick="saveWordImportedData()">
+          <button type="button" class="btn btn-success fw-bold px-4" id="btn-save-word-import" disabled
+            onclick="saveWordImportedData()">
             <i class="bi bi-cloud-arrow-up-fill me-1"></i> Simpan ke Bank Soal
           </button>
         </div>
@@ -2008,7 +2080,8 @@ Jawaban: B"></textarea>
             </table>
           </div>
 
-          <div id="penugasan-conflict-warning" class="alert alert-warning border-warning d-none py-2 px-3 small mb-3"></div>
+          <div id="penugasan-conflict-warning" class="alert alert-warning border-warning d-none py-2 px-3 small mb-3">
+          </div>
 
           <div class="card bg-light border-0 p-3 mb-2">
             <div class="form-check">
@@ -2131,16 +2204,21 @@ Jawaban: B"></textarea>
             <div class="mb-3 p-2 px-3 rounded-3 border bg-light-subtle">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
                 <label for="crud-soal-wacana" class="form-label fw-semibold mb-0 small text-primary">
-                  <i class="bi bi-book-half me-1"></i>Teks Wacana / Bacaan Soal Cerita <span class="text-muted fw-normal">(Opsional — B. Indonesia / B. Inggris)</span>
+                  <i class="bi bi-book-half me-1"></i>Teks Wacana / Bacaan Soal Cerita <span
+                    class="text-muted fw-normal">(Opsional — B. Indonesia / B. Inggris)</span>
                 </label>
                 <div class="d-flex flex-wrap gap-1">
-                  <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size: 0.74rem;" onclick="copyWacanaFromPrevSoal()" title="Salin teks wacana dari soal sebelumnya di paket ini">
+                  <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size: 0.74rem;"
+                    onclick="copyWacanaFromPrevSoal()" title="Salin teks wacana dari soal sebelumnya di paket ini">
                     <i class="bi bi-files me-1"></i>Salin Wacana Sebelumnya
                   </button>
-                  <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size: 0.74rem;" onclick="applyWacanaToSoalRangePrompt()" title="Pasang teks wacana ini sekaligus ke beberapa nomor soal (misal No. 1 s.d. 5)">
+                  <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size: 0.74rem;"
+                    onclick="applyWacanaToSoalRangePrompt()"
+                    title="Pasang teks wacana ini sekaligus ke beberapa nomor soal (misal No. 1 s.d. 5)">
                     <i class="bi bi-collection me-1"></i>Terapkan ke No. X–Y
                   </button>
-                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.74rem;" onclick="clearSoalWacanaInput()" title="Kosongkan teks wacana">
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.74rem;"
+                    onclick="clearSoalWacanaInput()" title="Kosongkan teks wacana">
                     <i class="bi bi-x-lg"></i>
                   </button>
                 </div>
@@ -2153,30 +2231,52 @@ Jawaban: B"></textarea>
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
                 <label for="crud-soal-pertanyaan" class="form-label fw-semibold mb-0">Pertanyaan Inti</label>
                 <small class="text-muted" style="font-size: 0.75rem;">
-                  <i class="bi bi-magic text-primary me-1"></i>Ketik <code>2^2</code> atau <code>x^3</code> otomatis berubah jadi <strong>2²</strong>, <strong>x³</strong>
+                  <i class="bi bi-magic text-primary me-1"></i>Ketik <code>2^2</code> atau <code>x^3</code> otomatis
+                  berubah jadi <strong>2²</strong>, <strong>x³</strong>
                 </small>
               </div>
               <!-- Toolbar Cepat Pangkat & Simbol Matematika (berlaku untuk Pertanyaan maupun Opsi A-E yang sedang aktif) -->
-              <div class="d-flex flex-wrap align-items-center gap-1 p-1 px-2 mb-2 bg-light border rounded-2" id="math-symbol-toolbar">
+              <div class="d-flex flex-wrap align-items-center gap-1 p-1 px-2 mb-2 bg-light border rounded-2"
+                id="math-symbol-toolbar">
                 <span class="text-muted fw-semibold me-1" style="font-size: 0.72rem;">Pangkat & Simbol:</span>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('²')" title="Pangkat 2 (Kuadrat)">x²</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('³')" title="Pangkat 3 (Kubik)">x³</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('⁴')" title="Pangkat 4">x⁴</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('ⁿ')" title="Pangkat n">xⁿ</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('⁻¹')" title="Pangkat -1">x⁻¹</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('₁')" title="Subskrip 1">x₁</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('₂')" title="Subskrip 2 (cth: H₂O)">x₂</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('²')" title="Pangkat 2 (Kuadrat)">x²</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('³')" title="Pangkat 3 (Kubik)">x³</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('⁴')" title="Pangkat 4">x⁴</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('ⁿ')" title="Pangkat n">xⁿ</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('⁻¹')" title="Pangkat -1">x⁻¹</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('₁')" title="Subskrip 1">x₁</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('₂')" title="Subskrip 2 (cth: H₂O)">x₂</button>
                 <span class="text-muted mx-1">|</span>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('√')" title="Akar Kuadrat">√</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('π')" title="Pi">π</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('×')" title="Kali">×</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('÷')" title="Bagi">÷</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('±')" title="Kurang Lebih">±</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('≤')" title="Kurang dari atau sama dengan">≤</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('≥')" title="Lebih dari atau sama dengan">≥</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('≠')" title="Tidak sama dengan">≠</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;" onmousedown="event.preventDefault(); insertMathSymbol('°')" title="Derajat">°</button>
-                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 ms-auto fw-semibold" style="font-size: 0.74rem;" onclick="convertAllSoalFormExponents()" title="Ubah semua tulisan pangkat seperti 2^2 menjadi 2² di seluruh kolom soal & opsi">
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('√')" title="Akar Kuadrat">√</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('π')" title="Pi">π</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('×')" title="Kali">×</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('÷')" title="Bagi">÷</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('±')" title="Kurang Lebih">±</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('≤')"
+                  title="Kurang dari atau sama dengan">≤</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('≥')"
+                  title="Lebih dari atau sama dengan">≥</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('≠')" title="Tidak sama dengan">≠</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.78rem;"
+                  onmousedown="event.preventDefault(); insertMathSymbol('°')" title="Derajat">°</button>
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 ms-auto fw-semibold"
+                  style="font-size: 0.74rem;" onclick="convertAllSoalFormExponents()"
+                  title="Ubah semua tulisan pangkat seperti 2^2 menjadi 2² di seluruh kolom soal & opsi">
                   <i class="bi bi-magic me-1"></i>Rapikan Pangkat (2^2 → 2²)
                 </button>
               </div>
@@ -2293,16 +2393,18 @@ Jawaban: B"></textarea>
                     data-bs-auto-close="outside" id="btn-dropdown-paket-jurusan">
                     <i class="bi bi-check2-square me-1"></i>Pilih
                   </button>
-                  <div class="dropdown-menu dropdown-menu-end p-2 shadow" style="min-width: 240px; max-height: 260px; overflow-y: auto;"
-                    id="checklist-paket-jurusan">
+                  <div class="dropdown-menu dropdown-menu-end p-2 shadow"
+                    style="min-width: 240px; max-height: 260px; overflow-y: auto;" id="checklist-paket-jurusan">
                   </div>
                 </div>
-                <button class="btn btn-outline-secondary" type="button" id="btn-gear-paket-jurusan" onclick="openJurusanModal()"
-                  title="Kelola / Tambah Master Jurusan">
+                <button class="btn btn-outline-secondary" type="button" id="btn-gear-paket-jurusan"
+                  onclick="openJurusanModal()" title="Kelola / Tambah Master Jurusan">
                   <i class="bi bi-gear-fill"></i>
                 </button>
               </div>
-              <small class="text-muted">Bisa <b>diketik/diedit langsung</b> (pisahkan koma, misal: <code>TKJ, TKRO</code>) atau centang lewat tombol <b>Pilih</b>. Kosongkan jika berlaku untuk <b>Semua Jurusan</b>.</small>
+              <small class="text-muted">Bisa <b>diketik/diedit langsung</b> (pisahkan koma, misal:
+                <code>TKJ, TKRO</code>) atau centang lewat tombol <b>Pilih</b>. Kosongkan jika berlaku untuk <b>Semua
+                  Jurusan</b>.</small>
             </div>
             <div class="mb-3">
               <label for="crud-paket-kelas" class="form-label fw-semibold">Kelas Paket Soal</label>
@@ -2315,18 +2417,21 @@ Jawaban: B"></textarea>
                     data-bs-auto-close="outside" id="btn-dropdown-paket-kelas">
                     <i class="bi bi-check2-square me-1"></i>Pilih
                   </button>
-                  <div class="dropdown-menu dropdown-menu-end p-2 shadow" style="min-width: 280px; max-height: 310px; overflow-y: auto;">
+                  <div class="dropdown-menu dropdown-menu-end p-2 shadow"
+                    style="min-width: 280px; max-height: 310px; overflow-y: auto;">
                     <input type="text" class="form-control form-control-sm mb-2" id="search-checklist-paket-kelas"
                       placeholder="Cari kelas / rombel..." oninput="filterPaketKelasChecklist(this.value)">
                     <div id="checklist-paket-kelas"></div>
                   </div>
                 </div>
-                <button class="btn btn-outline-secondary" type="button" id="btn-gear-paket-kelas" onclick="openKelasModal()"
-                  title="Kelola / Tambah Master Kelas">
+                <button class="btn btn-outline-secondary" type="button" id="btn-gear-paket-kelas"
+                  onclick="openKelasModal()" title="Kelola / Tambah Master Kelas">
                   <i class="bi bi-gear-fill"></i>
                 </button>
               </div>
-              <small class="text-muted">Bisa <b>diketik/diedit langsung</b> jika ada salah ketik (contoh: <code>X TKJ 1, X TKJ 2, X TKRO 1, X TKRO 2</code> atau <code>TINGKAT:X</code>), atau centang banyak kelas lewat tombol <b>Pilih</b>.</small>
+              <small class="text-muted">Bisa <b>diketik/diedit langsung</b> jika ada salah ketik (contoh:
+                <code>X TKJ 1, X TKJ 2, X TKRO 1, X TKRO 2</code> atau <code>TINGKAT:X</code>), atau centang banyak
+                kelas lewat tombol <b>Pilih</b>.</small>
             </div>
             <div class="mb-3" id="crud-paket-guru-wrapper">
               <label for="crud-paket-guru" class="form-label fw-semibold"><i
@@ -2338,11 +2443,13 @@ Jawaban: B"></textarea>
                 otomatis masuk ke akun guru tersebut.</small>
             </div>
             <div class="mb-3">
-              <label for="crud-paket-mulai" class="form-label fw-semibold">Jadwal Mulai <span class="text-muted fw-normal small">(Opsional)</span></label>
+              <label for="crud-paket-mulai" class="form-label fw-semibold">Jadwal Mulai <span
+                  class="text-muted fw-normal small">(Opsional)</span></label>
               <input type="datetime-local" class="form-control" id="crud-paket-mulai">
             </div>
             <div class="mb-3">
-              <label for="crud-paket-selesai" class="form-label fw-semibold">Jadwal Selesai <span class="text-muted fw-normal small">(Opsional)</span></label>
+              <label for="crud-paket-selesai" class="form-label fw-semibold">Jadwal Selesai <span
+                  class="text-muted fw-normal small">(Opsional)</span></label>
               <input type="datetime-local" class="form-control" id="crud-paket-selesai">
             </div>
           </div>
@@ -2460,7 +2567,8 @@ Jawaban: B"></textarea>
               <!-- Logo Utama / Kiri -->
               <div class="col-md-6">
                 <div class="d-flex align-items-center gap-3 p-2 border rounded-3 bg-white">
-                  <div class="border rounded d-flex align-items-center justify-content-center bg-light flex-shrink-0 overflow-hidden"
+                  <div
+                    class="border rounded d-flex align-items-center justify-content-center bg-light flex-shrink-0 overflow-hidden"
                     style="width: 52px; height: 52px;" id="preview-box-logo-kiri">
                     <svg width="34" height="34" viewBox="0 0 100 100" fill="none" id="default-svg-logo-kiri">
                       <circle cx="50" cy="50" r="45" fill="#0d6efd" stroke="#ffffff" stroke-width="4" />
@@ -2479,12 +2587,13 @@ Jawaban: B"></textarea>
                         onclick="document.getElementById('input-file-logo-kiri').click()">
                         <i class="bi bi-upload me-1"></i>Pilih Logo
                       </button>
-                      <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 d-none" id="btn-reset-logo-kiri"
-                        style="font-size: 0.74rem;" onclick="resetCetakLogo('kiri')">
+                      <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 d-none"
+                        id="btn-reset-logo-kiri" style="font-size: 0.74rem;" onclick="resetCetakLogo('kiri')">
                         <i class="bi bi-trash"></i> Hapus
                       </button>
                     </div>
-                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Format PNG / JPG / WebP (otomatis tersimpan)</div>
+                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Format PNG / JPG / WebP (otomatis
+                      tersimpan)</div>
                   </div>
                 </div>
               </div>
@@ -2492,14 +2601,17 @@ Jawaban: B"></textarea>
               <!-- Logo Kanan (Opsional) -->
               <div class="col-md-6">
                 <div class="d-flex align-items-center gap-3 p-2 border rounded-3 bg-white">
-                  <div class="border rounded d-flex align-items-center justify-content-center bg-light flex-shrink-0 overflow-hidden"
+                  <div
+                    class="border rounded d-flex align-items-center justify-content-center bg-light flex-shrink-0 overflow-hidden"
                     style="width: 52px; height: 52px;" id="preview-box-logo-kanan">
-                    <span class="text-muted small" id="placeholder-logo-kanan" style="font-size: 0.65rem; text-align: center; line-height: 1.1;">Tanpa<br>Logo 2</span>
+                    <span class="text-muted small" id="placeholder-logo-kanan"
+                      style="font-size: 0.65rem; text-align: center; line-height: 1.1;">Tanpa<br>Logo 2</span>
                     <img id="img-preview-logo-kanan" src="" alt="Logo Kanan" class="d-none"
                       style="max-width: 48px; max-height: 48px; object-fit: contain;">
                   </div>
                   <div class="flex-grow-1 min-w-0">
-                    <div class="fw-semibold small text-dark mb-1">Logo Kanan <span class="text-muted fw-normal">(Opsional)</span></div>
+                    <div class="fw-semibold small text-dark mb-1">Logo Kanan <span
+                        class="text-muted fw-normal">(Opsional)</span></div>
                     <input type="file" id="input-file-logo-kanan" accept="image/*" class="d-none"
                       onchange="handleCetakLogoUpload('kanan', this)">
                     <div class="d-flex gap-1 flex-wrap">
@@ -2507,12 +2619,13 @@ Jawaban: B"></textarea>
                         onclick="document.getElementById('input-file-logo-kanan').click()">
                         <i class="bi bi-upload me-1"></i>Pilih Logo Kanan
                       </button>
-                      <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 d-none" id="btn-reset-logo-kanan"
-                        style="font-size: 0.74rem;" onclick="resetCetakLogo('kanan')">
+                      <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 d-none"
+                        id="btn-reset-logo-kanan" style="font-size: 0.74rem;" onclick="resetCetakLogo('kanan')">
                         <i class="bi bi-trash"></i> Hapus
                       </button>
                     </div>
-                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Misal: Logo Sekolah ke-2 / Jurusan / Tut Wuri</div>
+                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Misal: Logo Sekolah ke-2 / Jurusan / Tut
+                      Wuri</div>
                   </div>
                 </div>
               </div>
@@ -2521,26 +2634,34 @@ Jawaban: B"></textarea>
             <!-- Configuration Form -->
             <div class="row g-2">
               <div class="col-12">
-                <label for="cetak-header-atas" class="form-label small fw-semibold mb-1">Baris Kop Atas (Pemerintah Daerah / Dinas / Yayasan — Opsional)</label>
+                <label for="cetak-header-atas" class="form-label small fw-semibold mb-1">Baris Kop Atas (Pemerintah
+                  Daerah / Dinas / Yayasan — Opsional)</label>
                 <input type="text" class="form-control form-control-sm" id="cetak-header-atas"
                   value="PEMERINTAH PROVINSI SUMATERA SELATAN • DINAS PENDIDIKAN"
                   placeholder="Contoh: PEMERINTAH PROVINSI ... • DINAS PENDIDIKAN (kosongkan jika tidak dipakai)">
               </div>
               <div class="col-md-6">
-                <label for="cetak-nama-sekolah" class="form-label small fw-semibold mb-1">Nama Sekolah / Instansi Asal</label>
-                <input type="text" class="form-control form-control-sm" id="cetak-nama-sekolah" value="SMK NEGERI 1 LEMPUING">
+                <label for="cetak-nama-sekolah" class="form-label small fw-semibold mb-1">Nama Sekolah / Instansi
+                  Asal</label>
+                <input type="text" class="form-control form-control-sm" id="cetak-nama-sekolah"
+                  value="SMK NEGERI 1 LEMPUING">
               </div>
               <div class="col-md-6">
                 <label for="cetak-judul-ujian" class="form-label small fw-semibold mb-1">Judul Kegiatan Ujian</label>
-                <input type="text" class="form-control form-control-sm" id="cetak-judul-ujian" value="PENILAIAN AKHIR SEMESTER (PAS) CBT">
+                <input type="text" class="form-control form-control-sm" id="cetak-judul-ujian"
+                  value="PENILAIAN AKHIR SEMESTER (PAS) CBT">
               </div>
               <div class="col-md-6">
-                <label for="cetak-subjudul-ujian" class="form-label small fw-semibold mb-1">Subjudul / Tahun Ajaran</label>
-                <input type="text" class="form-control form-control-sm" id="cetak-subjudul-ujian" value="TAHUN AJARAN 2025/2026">
+                <label for="cetak-subjudul-ujian" class="form-label small fw-semibold mb-1">Subjudul / Tahun
+                  Ajaran</label>
+                <input type="text" class="form-control form-control-sm" id="cetak-subjudul-ujian"
+                  value="TAHUN AJARAN 2025/2026">
               </div>
               <div class="col-md-6">
-                <label for="cetak-kota-tanggal" class="form-label small fw-semibold mb-1">Tempat &amp; Tanggal Penerbitan</label>
-                <input type="text" class="form-control form-control-sm" id="cetak-kota-tanggal" value="Lempuing, November 2026">
+                <label for="cetak-kota-tanggal" class="form-label small fw-semibold mb-1">Tempat &amp; Tanggal
+                  Penerbitan</label>
+                <input type="text" class="form-control form-control-sm" id="cetak-kota-tanggal"
+                  value="Lempuing, November 2026">
               </div>
             </div>
           </div>

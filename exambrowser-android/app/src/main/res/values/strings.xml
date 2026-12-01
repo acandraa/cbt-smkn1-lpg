@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ExamBrowser SMKN 1 Lpg</string>
+    <string name="toolbar_title">ExamBrowser SMKN 1 Lempuing</string>
+    <string name="status_secure">Mode Aman Aktif</string>
+    <string name="status_locked">Layar Terkunci</string>
+    <string name="btn_exit">Keluar</string>
+    <string name="btn_reload">Muat Ulang</string>
+    <string name="btn_pin_screen">Kunci Layar</string>
+</resources>

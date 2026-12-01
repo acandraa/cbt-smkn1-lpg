@@ -84,6 +84,7 @@ async function handleRemoteExamResetByAdmin() {
   if (sessionKickedOut) return;
   sessionKickedOut = true;
   isExamActive = false;
+  if (typeof syncNativeExamBrowserState === 'function') syncNativeExamBrowserState(false);
   hasPendingSync = false;
 
   if (timerInterval) clearInterval(timerInterval);
@@ -266,6 +267,7 @@ async function checkSingleDeviceSession() {
     if (localToken && live.tokenSupported && live.active_session_token !== localToken) {
       sessionKickedOut = true;
       isExamActive = false;
+      if (typeof syncNativeExamBrowserState === 'function') syncNativeExamBrowserState(false);
 
       if (timerInterval) clearInterval(timerInterval);
       if (batchSyncInterval) clearInterval(batchSyncInterval);
@@ -1159,6 +1161,7 @@ async function mulaiUjianCBT() {
 
     // Aktifkan mode ujian & layar penuh
     isExamActive = true;
+    if (typeof syncNativeExamBrowserState === 'function') syncNativeExamBrowserState(true);
     requestFullscreen();
     document.body.classList.add('exam-active');
 
@@ -1798,6 +1801,7 @@ async function submitUjianFinal() {
   
   // Nonaktifkan mode ujian & layar penuh
   isExamActive = false;
+  if (typeof syncNativeExamBrowserState === 'function') syncNativeExamBrowserState(false);
   if (fullscreenWarningInterval) {
     clearInterval(fullscreenWarningInterval);
     fullscreenWarningInterval = null;
@@ -2319,7 +2323,28 @@ function handleViolationRecorded(reasonText) {
   });
 }
 
+function isInsideNativeExamBrowser() {
+  try {
+    if (window.AndroidExamBrowser && typeof window.AndroidExamBrowser.isExamBrowser === 'function') {
+      return Boolean(window.AndroidExamBrowser.isExamBrowser());
+    }
+  } catch (e) {}
+  return /SMKN1LpgExamBrowser/i.test(navigator.userAgent || '');
+}
+
+function syncNativeExamBrowserState(active) {
+  try {
+    if (window.AndroidExamBrowser && typeof window.AndroidExamBrowser.setExamActive === 'function') {
+      window.AndroidExamBrowser.setExamActive(Boolean(active));
+    }
+  } catch (e) {}
+}
+
 function isFullscreenSupported() {
+  // Di dalam ExamBrowser Android, layar penuh & penguncian dikelola langsung secara native oleh OS
+  if (isInsideNativeExamBrowser()) {
+    return false;
+  }
   const elem = document.documentElement;
   return Boolean(
     elem.requestFullscreen ||
@@ -2339,6 +2364,7 @@ function checkIsFullscreen() {
 }
 
 function requestFullscreen() {
+  if (isInsideNativeExamBrowser()) return;
   const elem = document.documentElement;
   try {
     if (elem.requestFullscreen) {

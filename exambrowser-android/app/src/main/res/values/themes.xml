@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ExamBrowser" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cbt_primary</item>
+        <item name="colorPrimaryDark">@color/cbt_primary_dark</item>
+        <item name="colorAccent">@color/cbt_primary</item>
+        <item name="android:statusBarColor">@color/cbt_primary_dark</item>
+        <item name="android:navigationBarColor">@color/cbt_primary_dark</item>
+    </style>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cbt_primary">#0D6EFD</color>
+    <color name="cbt_primary_dark">#0A4296</color>
+    <color name="cbt_surface">#F8FAFC</color>
+    <color name="cbt_danger">#DC3545</color>
+    <color name="cbt_warning">#FFC107</color>
+    <color name="cbt_success">#198754</color>
+    <color name="cbt_dark_overlay">#F50F172A</color>
+</resources>
