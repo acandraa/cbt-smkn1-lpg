@@ -95,7 +95,7 @@ function toDbDate($value): ?string
 
 const DATE_COLS  = ['jadwal_mulai', 'jadwal_selesai', 'created_at', 'updated_at', 'waktu_mulai', 'waktu_selesai'];
 const BOOL_COLS  = ['is_locked', 'tampilkan_nilai', 'token_aktif', 'acak_soal', 'ragu_ragu', 'benar'];
-const INT_COLS   = ['pelanggaran', 'durasi_menit', 'min_selesai_menit', 'nomor', 'bobot', 'jumlah_benar', 'jumlah_salah'];
+const INT_COLS   = ['pelanggaran', 'durasi_menit', 'nomor', 'bobot', 'jumlah_benar', 'jumlah_salah'];
 const FLOAT_COLS = ['nilai', 'passing_grade'];
 
 /** Normalisasi tipe data baris MySQL agar sama dengan format Supabase */
@@ -627,19 +627,20 @@ try {
         case 'saveSettings': {
             requireAdmin();
             $s = $req['settings'] ?? [];
-            try { db()->query("SELECT min_selesai_menit FROM pengaturan_ujian LIMIT 1"); }
-            catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN min_selesai_menit INT NOT NULL DEFAULT 15"); }
-            $minSelesai = isset($s['min_selesai_menit']) ? max(0, (int)$s['min_selesai_menit']) : 15;
+            try { db()->query("SELECT jam_tombol_selesai FROM pengaturan_ujian LIMIT 1"); }
+            catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN jam_tombol_selesai VARCHAR(10) DEFAULT NULL"); }
+            $jamRaw = trim((string)($s['jam_tombol_selesai'] ?? ''));
+            $jamSelesai = preg_match('/^\d{1,2}:\d{2}$/', $jamRaw) ? $jamRaw : null;
             exec_sql(
-                'INSERT INTO pengaturan_ujian (id, durasi_menit, min_selesai_menit, passing_grade, tampilkan_nilai, token_ujian, token_aktif, acak_soal, updated_at)
+                'INSERT INTO pengaturan_ujian (id, durasi_menit, jam_tombol_selesai, passing_grade, tampilkan_nilai, token_ujian, token_aktif, acak_soal, updated_at)
                  VALUES (1, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
-                 ON DUPLICATE KEY UPDATE durasi_menit = VALUES(durasi_menit), min_selesai_menit = VALUES(min_selesai_menit),
+                 ON DUPLICATE KEY UPDATE durasi_menit = VALUES(durasi_menit), jam_tombol_selesai = VALUES(jam_tombol_selesai),
                    passing_grade = VALUES(passing_grade), tampilkan_nilai = VALUES(tampilkan_nilai),
                    token_ujian = VALUES(token_ujian), token_aktif = VALUES(token_aktif),
                    acak_soal = VALUES(acak_soal), updated_at = UTC_TIMESTAMP()',
                 [
                     (int)($s['durasi_menit'] ?? 60),
-                    $minSelesai,
+                    $jamSelesai,
                     (float)($s['passing_grade'] ?? 60),
                     toBit($s['tampilkan_nilai'] ?? true),
                     substr((string)($s['token_ujian'] ?? 'CBT123'), 0, 10) ?: 'CBT123',

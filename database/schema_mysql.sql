@@ -143,7 +143,7 @@ CREATE TABLE jawaban_peserta (
 CREATE TABLE pengaturan_ujian (
   id INT NOT NULL PRIMARY KEY DEFAULT 1,
   durasi_menit INT NOT NULL DEFAULT 60,
-  min_selesai_menit INT NOT NULL DEFAULT 15,
+  jam_tombol_selesai VARCHAR(10) DEFAULT NULL,
   passing_grade DECIMAL(5,2) NOT NULL DEFAULT 60.00,
   tampilkan_nilai TINYINT(1) NOT NULL DEFAULT 1,
   token_ujian VARCHAR(10) DEFAULT 'CBT123',
@@ -154,8 +154,8 @@ CREATE TABLE pengaturan_ujian (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Seed pengaturan default
-INSERT INTO pengaturan_ujian (id, durasi_menit, min_selesai_menit, passing_grade, tampilkan_nilai, token_ujian, token_aktif, acak_soal)
-VALUES (1, 60, 15, 60.00, 1, 'CBT123', 0, 1);
+INSERT INTO pengaturan_ujian (id, durasi_menit, jam_tombol_selesai, passing_grade, tampilkan_nilai, token_ujian, token_aktif, acak_soal)
+VALUES (1, 60, NULL, 60.00, 1, 'CBT123', 0, 1);
 
 -- Seed admin default: admin@smkn1lempuing.sch.id / admin123 (hash bcrypt)
 INSERT INTO admins (id, email, password_hash)

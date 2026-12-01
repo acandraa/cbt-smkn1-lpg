@@ -16,7 +16,7 @@ let sessionKickedOut = false;
 let timerInterval = null;
 let examTimerEndTimestamp = null;
 let submitUnlockTimestamp = null;
-let effectiveMinSubmitMinutes = 0;
+let submitUnlockTimeLabel = '';
 let passingGradeVal = 60.00;
 let tampilkanNilaiVal = true;
 let isAcakSoalEnabled = false;
@@ -76,7 +76,7 @@ function clearStudentExamLocalCache(pesertaId) {
   hasPendingSync = false;
   examTimerEndTimestamp = null;
   submitUnlockTimestamp = null;
-  effectiveMinSubmitMinutes = 0;
+  submitUnlockTimeLabel = '';
 }
 
 // Hentikan paksa tampilan soal & kembalikan ke halaman awal ketika sesi di-reset oleh Admin/Pengawas
@@ -813,6 +813,16 @@ async function loadExamSetupAndVerify() {
     const settings = await DB.getSettings();
     if (settings) {
       document.getElementById('dash-duration').innerText = settings.durasi_menit;
+      const submitInfoEl = document.getElementById('dash-submit-time-info');
+      const parsedDashSubmit = parseSubmitUnlockTimeToday(settings.jam_tombol_selesai);
+      if (submitInfoEl) {
+        if (parsedDashSubmit) {
+          submitInfoEl.innerHTML = `<i class="bi bi-lock-fill me-1"></i>Tombol Selesai aktif pukul ${escapeHtml(parsedDashSubmit.label)}`;
+          submitInfoEl.classList.remove('d-none');
+        } else {
+          submitInfoEl.classList.add('d-none');
+        }
+      }
       const dashPassing = document.getElementById('dash-passing');
       if (dashPassing) dashPassing.innerText = "-";
       if (settings.tampilkan_nilai !== undefined) {
@@ -1126,14 +1136,14 @@ async function mulaiUjianCBT() {
       localStorage.setItem(`CBT_TIMER_END_${studentProfile.id}`, examTimerEndTimestamp);
     }
 
-    const rawMinSubmit = (settings && settings.min_selesai_menit !== undefined && settings.min_selesai_menit !== null)
-      ? Math.max(0, parseInt(settings.min_selesai_menit) || 0)
-      : Math.min(15, Math.floor(durationMinutes / 2));
-    effectiveMinSubmitMinutes = Math.min(rawMinSubmit, durationMinutes);
-    const examStartTimestamp = examTimerEndTimestamp - (durationMinutes * 60 * 1000);
-    submitUnlockTimestamp = effectiveMinSubmitMinutes > 0
-      ? examStartTimestamp + (effectiveMinSubmitMinutes * 60 * 1000)
-      : null;
+    const parsedSubmitTime = parseSubmitUnlockTimeToday(settings && settings.jam_tombol_selesai);
+    if (parsedSubmitTime) {
+      submitUnlockTimestamp = parsedSubmitTime.timestamp;
+      submitUnlockTimeLabel = parsedSubmitTime.label;
+    } else {
+      submitUnlockTimestamp = null;
+      submitUnlockTimeLabel = '';
+    }
 
     runTimer();
 
@@ -1167,6 +1177,20 @@ async function mulaiUjianCBT() {
   }
 }
 
+function parseSubmitUnlockTimeToday(jamStr) {
+  const match = String(jamStr || '').trim().match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!match) return null;
+  const hh = parseInt(match[1], 10);
+  const mm = parseInt(match[2], 10);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  const target = new Date();
+  target.setHours(hh, mm, 0, 0);
+  return {
+    timestamp: target.getTime(),
+    label: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+  };
+}
+
 function getRemainingMinSubmitMs() {
   if (!submitUnlockTimestamp) return 0;
   return Math.max(0, submitUnlockTimestamp - Date.now());
@@ -1190,8 +1214,8 @@ function updateSubmitButtonLockState() {
     btn.disabled = true;
     btn.classList.remove('btn-success');
     btn.classList.add('btn-secondary');
-    btn.title = `Tombol selesai aktif setelah minimal ${effectiveMinSubmitMinutes} menit pengerjaan`;
-    btn.innerHTML = `<i class="bi bi-lock-fill me-1"></i> Selesai (${formatSubmitLockCountdown(remainingMs)})`;
+    btn.title = `Tombol selesai aktif pada pukul ${submitUnlockTimeLabel}`;
+    btn.innerHTML = `<i class="bi bi-lock-fill me-1"></i> Selesai Jam ${submitUnlockTimeLabel} (${formatSubmitLockCountdown(remainingMs)})`;
   } else {
     btn.disabled = false;
     btn.classList.remove('btn-secondary');
@@ -1720,7 +1744,7 @@ function confirmSelesaiUjian() {
     Swal.fire({
       icon: 'info',
       title: 'Belum Bisa Mengakhiri Ujian',
-      html: `Waktu minimal pengerjaan adalah <strong>${effectiveMinSubmitMinutes} menit</strong>.<br>Silakan periksa kembali jawaban Anda. Tombol <strong>Selesai Ujian</strong> akan aktif dalam <strong>${formatSubmitLockCountdown(remainingSubmitMs)}</strong>.`,
+      html: `Tombol <strong>Selesai Ujian</strong> diatur aktif pada pukul <strong>${escapeHtml(submitUnlockTimeLabel)}</strong>.<br>Silakan periksa kembali jawaban Anda (tersisa <strong>${formatSubmitLockCountdown(remainingSubmitMs)}</strong>).`,
       confirmButtonText: 'Mengerti'
     });
     return;

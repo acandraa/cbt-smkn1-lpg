@@ -1552,7 +1552,7 @@ const DB = {
     const defaultSettings = () => ({
       id: 1,
       durasi_menit: 60,
-      min_selesai_menit: 15,
+      jam_tombol_selesai: null,
       passing_grade: 60,
       tampilkan_nilai: true,
       token_ujian: this.generateTimeSlotToken(Math.floor(Date.now() / this.TOKEN_INTERVAL_MS)),
@@ -1583,23 +1583,26 @@ const DB = {
         const sMs = sysData.updated_at ? new Date(sysData.updated_at).getTime() : 0;
         const newer = sMs >= tMs ? { ...tableData, ...sysData } : { ...sysData, ...tableData };
         if (sysData.card_branding && !newer.card_branding) newer.card_branding = sysData.card_branding;
+        if (sysData.jam_tombol_selesai !== undefined && tableData.jam_tombol_selesai === undefined) {
+          newer.jam_tombol_selesai = sysData.jam_tombol_selesai;
+        }
         return newer;
       }
       return sysData || tableData || defaultSettings();
     }
   },
 
-  async saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, minSelesaiMenit) {
+  async saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, jamTombolSelesai = null) {
     const updatedIso = new Date().toISOString();
-    const parsedMin = parseInt(minSelesaiMenit);
-    const minSelesai = !isNaN(parsedMin) ? Math.max(0, parsedMin) : 15;
+    const rawJam = String(jamTombolSelesai || '').trim();
+    const jamSelesai = /^\d{1,2}:\d{2}$/.test(rawJam) ? rawJam : null;
     if (this.isLocal()) {
       const prev = JSON.parse(localStorage.getItem('CBT_LOCAL_PENGATURAN') || '{}');
       const s = {
         ...prev,
         id: 1,
         durasi_menit: durasi,
-        min_selesai_menit: minSelesai,
+        jam_tombol_selesai: jamSelesai,
         passing_grade: passing,
         tampilkan_nilai: tampilkanNilai,
         token_ujian: tokenUjian || 'CBT123',
@@ -1627,7 +1630,7 @@ const DB = {
       const sysPayload = {
         ...(existingSys || {}),
         ...payload,
-        min_selesai_menit: minSelesai
+        jam_tombol_selesai: jamSelesai
       };
 
       const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
@@ -1637,8 +1640,8 @@ const DB = {
         try {
           await this.ensureAdminAuth(client);
           await this.executeWithAdminAuth(client, async (c) => {
-            const { error } = await c.from('pengaturan_ujian').upsert({ ...payload, min_selesai_menit: minSelesai }, { onConflict: 'id' });
-            if (error && String(error.message || '').includes('min_selesai_menit')) {
+            const { error } = await c.from('pengaturan_ujian').upsert({ ...payload, jam_tombol_selesai: jamSelesai }, { onConflict: 'id' });
+            if (error) {
               await c.from('pengaturan_ujian').upsert(payload, { onConflict: 'id' });
             }
           });
@@ -4144,13 +4147,13 @@ const DB = {
 const DB_PHP = {
   getSettings() { return DB.api('getSettings'); },
 
-  saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, minSelesaiMenit) {
-    const parsedMin = parseInt(minSelesaiMenit);
-    const minSelesai = !isNaN(parsedMin) ? Math.max(0, parsedMin) : 15;
+  saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, jamTombolSelesai = null) {
+    const rawJam = String(jamTombolSelesai || '').trim();
+    const jamSelesai = /^\d{1,2}:\d{2}$/.test(rawJam) ? rawJam : null;
     return DB.api('saveSettings', {
       settings: {
         durasi_menit: durasi,
-        min_selesai_menit: minSelesai,
+        jam_tombol_selesai: jamSelesai,
         passing_grade: passing,
         tampilkan_nilai: tampilkanNilai,
         token_ujian: tokenUjian || 'CBT123',

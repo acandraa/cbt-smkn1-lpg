@@ -106,7 +106,11 @@
                 </tr>
                 <tr>
                   <td class="fw-semibold bg-light">Durasi Ujian</td>
-                  <td><span id="dash-duration">60</span> Menit</td>
+                  <td>
+                    <span id="dash-duration">60</span> Menit
+                    <span id="dash-submit-time-info"
+                      class="badge bg-warning-subtle text-dark border border-warning ms-2 d-none"></span>
+                  </td>
                 </tr>
                 <tr>
                   <td class="fw-semibold bg-light">Status Pengerjaan</td>
@@ -126,7 +130,8 @@
                   <small class="text-muted">Pilih mata pelajaran yang sesuai dengan agama yang Anda anut:</small>
                 </div>
               </div>
-              <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="badge-agama-count">Pilihan Agama</span>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
+                id="badge-agama-count">Pilihan Agama</span>
             </div>
             <div class="row g-2 mt-1" id="list-opsi-agama">
               <!-- Opsi Pilihan Agama Dinamis dirender oleh js/ujian.js -->
@@ -139,21 +144,26 @@
               <i class="bi bi-journal-bookmark-fill fs-5 text-info-emphasis"></i>
               <h6 class="mb-0 fw-bold text-info-emphasis">Pilih Mata Pelajaran Ujian</h6>
             </div>
-            <p class="small text-muted mb-2">Terdapat lebih dari satu mata ujian yang sedang aktif untuk rombel Anda:</p>
+            <p class="small text-muted mb-2">Terdapat lebih dari satu mata ujian yang sedang aktif untuk rombel Anda:
+            </p>
             <select class="form-select" id="select-active-paket" onchange="switchActivePaketManually(this.value)">
               <!-- Opsi paket aktif dinamis -->
             </select>
           </div>
 
           <!-- Alert for already completed exams -->
-          <div id="alert-already-done" class="alert alert-success d-none mt-3 mb-0 p-3 rounded-3 shadow-sm" role="alert">
+          <div id="alert-already-done" class="alert alert-success d-none mt-3 mb-0 p-3 rounded-3 shadow-sm"
+            role="alert">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
               <div>
-                <h6 class="alert-heading fw-bold mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Ujian Telah Selesai</h6>
-                <p class="mb-0 small" id="completed-alert-text">Selamat, Anda telah menyelesaikan ujian mata pelajaran ini. Terima kasih telah mengikuti ujian dengan tertib.</p>
+                <h6 class="alert-heading fw-bold mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Ujian
+                  Telah Selesai</h6>
+                <p class="mb-0 small" id="completed-alert-text">Selamat, Anda telah menyelesaikan ujian mata pelajaran
+                  ini. Terima kasih telah mengikuti ujian dengan tertib.</p>
               </div>
               <div>
-                <button type="button" class="btn btn-outline-success btn-sm fw-semibold rounded-pill px-3" onclick="Auth.logout()">
+                <button type="button" class="btn btn-outline-success btn-sm fw-semibold rounded-pill px-3"
+                  onclick="Auth.logout()">
                   <i class="bi bi-box-arrow-left me-1"></i> Kembali ke Login
                 </button>
               </div>
@@ -169,8 +179,8 @@
               </button>
             </div>
             <div class="col-md-5 col-12">
-              <button class="btn btn-outline-primary w-100 py-3 rounded-3 shadow-sm fw-semibold" id="btn-cetak-kartu-siswa"
-                onclick="cetakKartuPesertaPDF()">
+              <button class="btn btn-outline-primary w-100 py-3 rounded-3 shadow-sm fw-semibold"
+                id="btn-cetak-kartu-siswa" onclick="cetakKartuPesertaPDF()">
                 <i class="bi bi-printer me-2"></i> Cetak Kartu
               </button>
             </div>
@@ -192,7 +202,8 @@
             <div>
               <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
                 <span class="badge bg-primary fs-6 font-heading" id="exam-soal-index">Soal 1 dari 40</span>
-                <span class="badge bg-dark-subtle text-dark border font-heading" id="exam-mapel-badge">Mata Pelajaran</span>
+                <span class="badge bg-dark-subtle text-dark border font-heading" id="exam-mapel-badge">Mata
+                  Pelajaran</span>
               </div>
               <div class="text-muted small d-flex align-items-center gap-1">
                 <i class="bi bi-cloud-check-fill text-success" id="sync-icon"></i>
@@ -291,7 +302,8 @@
           style="width: 65px; height: 65px; object-fit: contain;" />
         <div class="kartu-school-info text-center">
           <h4 id="pdf-header-atas">Panitia Ujian CBT</h4>
-          <h4 id="pdf-nama-sekolah" style="font-size: 1.2rem; color: #0d6efd; margin-top: 1px;">SMK Negeri 1 Lempuing</h4>
+          <h4 id="pdf-nama-sekolah" style="font-size: 1.2rem; color: #0d6efd; margin-top: 1px;">SMK Negeri 1 Lempuing
+          </h4>
           <p id="pdf-subjudul">Kec. Lempuing, Kab. Ogan Komering Ilir, Sumatera Selatan</p>
         </div>
       </div>
@@ -348,23 +360,29 @@
   </div>
 
   <!-- Overlay Keamanan: Penyamar Layar Anti-Intip saat Fokus Terputus (Split Screen / Gemini / Sidebar / Floating App) -->
-  <div id="security-blackout-shield" class="d-none" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.97); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; padding: 24px; text-align: center;">
+  <div id="security-blackout-shield" class="d-none"
+    style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.97); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; padding: 24px; text-align: center;">
     <div style="max-width: 460px;">
       <div class="mb-3">
         <i class="bi bi-shield-slash-fill text-danger" style="font-size: 3.5rem;"></i>
       </div>
       <h4 class="fw-bold text-danger mb-2" id="security-blackout-title">Layar Ujian Disamarkan!</h4>
-      <div class="badge bg-warning text-dark px-3 py-2 mb-3 fw-semibold text-wrap" style="font-size: 0.85rem;" id="security-blackout-badge">
+      <div class="badge bg-warning text-dark px-3 py-2 mb-3 fw-semibold text-wrap" style="font-size: 0.85rem;"
+        id="security-blackout-badge">
         <i class="bi bi-exclamation-triangle-fill me-1"></i> Terdeteksi Sidebar / Asisten AI / Layar Belah
       </div>
       <p class="text-white-50 small mb-3" id="security-blackout-desc" style="line-height: 1.5;">
-        Demi menjaga kejujuran ujian, lembar soal otomatis dikunci dan disamarkan saat Anda membuka asisten AI (Gemini), panel samping, jendela mengambang, atau mode layar belah.
+        Demi menjaga kejujuran ujian, lembar soal otomatis dikunci dan disamarkan saat Anda membuka asisten AI (Gemini),
+        panel samping, jendela mengambang, atau mode layar belah.
       </p>
-      <div id="security-splitscreen-instruction" class="alert alert-danger py-2 px-3 small text-start d-none mb-3" style="background: rgba(220, 53, 69, 0.2); border-color: #dc3545; color: #ffc9c9;">
+      <div id="security-splitscreen-instruction" class="alert alert-danger py-2 px-3 small text-start d-none mb-3"
+        style="background: rgba(220, 53, 69, 0.2); border-color: #dc3545; color: #ffc9c9;">
         <strong>Perhatian: Mode Layar Belah Masih Aktif!</strong><br>
-        Tarik garis pembatas layar sampai aplikasi lain (Gemini / Google) tertutup penuh, sehingga portal ujian mengisi seluruh layar ponsel Anda.
+        Tarik garis pembatas layar sampai aplikasi lain (Gemini / Google) tertutup penuh, sehingga portal ujian mengisi
+        seluruh layar ponsel Anda.
       </div>
-      <button type="button" class="btn btn-primary px-4 py-2 fw-semibold rounded-pill shadow-lg" id="btn-security-verify" onclick="verifyAndDismissSecurityBlackout()">
+      <button type="button" class="btn btn-primary px-4 py-2 fw-semibold rounded-pill shadow-lg"
+        id="btn-security-verify" onclick="verifyAndDismissSecurityBlackout()">
         <i class="bi bi-arrows-fullscreen me-2"></i>Verifikasi & Masuk Layar Penuh
       </button>
     </div>
@@ -381,11 +399,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CBT Modules -->
-  <script src="js/config.js?v=91"></script>
-  <script src="js/supabase-config.js?v=91"></script>
-  <script src="js/db-adapter.js?v=91"></script>
-  <script src="js/auth.js?v=91"></script>
-  <script src="js/ujian.js?v=91"></script>
+  <script src="js/config.js?v=93"></script>
+  <script src="js/supabase-config.js?v=93"></script>
+  <script src="js/db-adapter.js?v=93"></script>
+  <script src="js/auth.js?v=93"></script>
+  <script src="js/ujian.js?v=93"></script>
 
   <script>
     // Dark mode logic
@@ -395,7 +413,7 @@
       document.body.classList.add('dark-mode');
       themeToggleBtn.innerHTML = '<i class="bi bi-sun-fill text-warning"></i>';
     }
-    
+
     themeToggleBtn.addEventListener('click', () => {
       document.body.classList.toggle('dark-mode');
       const isDark = document.body.classList.contains('dark-mode');

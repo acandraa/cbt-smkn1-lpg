@@ -588,7 +588,7 @@
               <p class="text-muted small mb-0">Tidak perlu atur akun satu-satu. Cukup bagikan link di bawah ke grup WhatsApp Guru Pengawas.</p>
             </div>
             <div class="btn-toolbar mb-2 mb-md-0 gap-2 flex-wrap">
-              <a href="pengawas.html?v=91" target="_blank" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+              <a href="pengawas.html?v=93" target="_blank" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold shadow-sm">
                 <i class="bi bi-box-arrow-up-right me-1"></i> Buka Aplikasi Pengawas
               </a>
               <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm" onclick="copyPortalPengawasUrl()">
@@ -612,7 +612,7 @@
                   </button>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                  <a href="pengawas.html?v=91" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold">
+                  <a href="pengawas.html?v=93" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold">
                     <i class="bi bi-phone me-1"></i> Coba Buka Tampilan Pengawas
                   </a>
                   <button class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-bold" type="button" onclick="cetakKartuPengawasRuang()">
@@ -1423,12 +1423,15 @@
                   </div>
 
                   <div class="mb-3">
-                    <label for="settings-exam-min-submit" class="form-label fw-semibold">Waktu Minimal Tombol Selesai (Menit)</label>
+                    <label for="settings-exam-submit-time" class="form-label fw-semibold">Jam Muncul Tombol Selesai</label>
                     <div class="input-group">
-                      <input type="number" class="form-control" id="settings-exam-min-submit" min="0" max="300" value="15" required>
-                      <span class="input-group-text">Menit</span>
+                      <span class="input-group-text"><i class="bi bi-clock"></i></span>
+                      <input type="time" class="form-control" id="settings-exam-submit-time">
+                      <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('settings-exam-submit-time').value=''" title="Kosongkan (Tanpa Batas Jam)">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
                     </div>
-                    <div class="form-text">Siswa harus mengerjakan minimal selama waktu ini sebelum tombol <strong>Selesai Ujian</strong> aktif. Isi <code>0</code> jika tanpa batas waktu tunggu.</div>
+                    <div class="form-text">Contoh: isi <code>08:45</code> agar tombol <strong>Selesai Ujian</strong> baru aktif pukul 08:45. Kosongkan jika boleh selesai kapan saja.</div>
                   </div>
 
                   <hr class="my-4">
@@ -2661,13 +2664,13 @@ Jawaban: B"></textarea>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CBT Modules -->
-  <script src="js/config.js?v=91"></script>
-  <script src="js/supabase-config.js?v=91"></script>
-  <script src="js/db-adapter.js?v=91"></script>
-  <script src="js/auth.js?v=91"></script>
-  <script src="js/excel-helpers.js?v=91"></script>
-  <script src="js/templates.js?v=91"></script>
-  <script src="js/admin.js?v=91"></script>
+  <script src="js/config.js?v=93"></script>
+  <script src="js/supabase-config.js?v=93"></script>
+  <script src="js/db-adapter.js?v=93"></script>
+  <script src="js/auth.js?v=93"></script>
+  <script src="js/excel-helpers.js?v=93"></script>
+  <script src="js/templates.js?v=93"></script>
+  <script src="js/admin.js?v=93"></script>
   <script>
     // Dark mode logic
     const themeToggleBtn = document.getElementById('theme-toggle-admin');

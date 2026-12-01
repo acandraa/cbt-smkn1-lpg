@@ -17,6 +17,63 @@ let selectedRuang = '';
 let selectedSesi = '';
 let selectedStatusFilter = '';
 let proctorName = '';
+let hasInitializedLockedWatch = false;
+let lastKnownLockedIds = new Set();
+
+function resetLockedWatchBaseline() {
+  hasInitializedLockedWatch = false;
+  lastKnownLockedIds.clear();
+}
+
+function playProctorAlertBeep() {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([150, 80, 150]);
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.25);
+  } catch (e) {}
+}
+
+function checkAndAlertNewlyLockedStudents(scoped) {
+  const lockedList = (scoped || []).filter(p => Boolean(p.is_locked));
+  const currentIds = new Set(lockedList.map(p => String(p.id)));
+
+  if (!hasInitializedLockedWatch) {
+    lastKnownLockedIds = currentIds;
+    hasInitializedLockedWatch = true;
+    return;
+  }
+
+  const newlyLocked = lockedList.filter(p => !lastKnownLockedIds.has(String(p.id)));
+  lastKnownLockedIds = currentIds;
+
+  if (newlyLocked.length > 0 && typeof Swal !== 'undefined') {
+    playProctorAlertBeep();
+    const names = newlyLocked.slice(0, 2).map(p => p.nama_lengkap).join(', ');
+    const extra = newlyLocked.length > 2 ? ` (+${newlyLocked.length - 2} lainnya)` : '';
+    Swal.fire({
+      toast: true,
+      position: 'top',
+      icon: 'warning',
+      title: `Siswa Terkunci: ${names}${extra}`,
+      text: 'Ketuk filter Terkunci untuk langsung membuka kunci.',
+      timer: 4000,
+      showConfirmButton: false
+    });
+  }
+}
 
 function escapeHtmlP(str) {
   return String(str ?? '')
@@ -145,8 +202,11 @@ function toggleProctorAutoRefresh(enabled) {
 }
 
 async function refreshProctorData(showSpin = false) {
-  const icon = document.getElementById('icon-proctor-refresh');
-  if (showSpin && icon) icon.classList.add('spin-anim');
+  const icons = [
+    document.getElementById('icon-proctor-refresh'),
+    document.getElementById('icon-proctor-refresh-mobile')
+  ].filter(Boolean);
+  if (showSpin) icons.forEach(ic => ic.classList.add('spin-anim'));
 
   try {
     // Pastikan autentikasi seluruh 5 shard aktif sebelum menarik peserta gabungan lintas jurusan
@@ -211,7 +271,7 @@ async function refreshProctorData(showSpin = false) {
       loadBox.innerHTML = `<span class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>Gagal memuat data peserta. Tekan tombol Refresh di kanan atas.</span>`;
     }
   } finally {
-    if (showSpin && icon) setTimeout(() => icon.classList.remove('spin-anim'), 300);
+    if (showSpin && icons.length > 0) setTimeout(() => icons.forEach(ic => ic.classList.remove('spin-anim')), 300);
   }
 }
 
@@ -694,9 +754,11 @@ function renderKelasPickerButtons() {
       const cnt = kelasCounts.get(k) || 0;
       return `
         <button type="button" class="kelas-pill-btn ${isSel ? 'selected' : ''}" onclick="toggleWatchedKelas('${escapeAttrP(k)}')">
-          <i class="bi ${isSel ? 'bi-check-circle-fill' : 'bi-circle'}"></i>
-          <span>${escapeHtmlP(k)}</span>
-          <span class="badge ${isSel ? 'bg-white text-primary' : (cnt > 0 ? 'bg-light text-secondary border' : 'bg-warning-subtle text-dark border')} rounded-pill">${cnt}</span>
+          <span class="kelas-pill-label">
+            <i class="bi ${isSel ? 'bi-check-circle-fill' : 'bi-circle'} flex-shrink-0"></i>
+            <span>${escapeHtmlP(k)}</span>
+          </span>
+          <span class="badge ${isSel ? 'bg-white text-primary' : (cnt > 0 ? 'bg-light text-secondary border' : 'bg-warning-subtle text-dark border')} rounded-pill flex-shrink-0">${cnt}</span>
         </button>
       `;
     }).join('');
@@ -704,7 +766,7 @@ function renderKelasPickerButtons() {
     html += `
       <div class="mb-3">
         <div class="small fw-bold text-secondary mb-2 text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">${escapeHtmlP(groupTitle)}</div>
-        <div class="d-flex flex-wrap gap-2">${pills}</div>
+        <div class="kelas-pill-grid">${pills}</div>
       </div>
     `;
   });
@@ -720,6 +782,7 @@ function toggleWatchedKelas(kelasUpper) {
   } else {
     selectedKelasSet.add(k);
   }
+  resetLockedWatchBaseline();
   saveWatchState();
   renderKelasPickerButtons();
   renderProctorActiveMapelBanner();
@@ -728,6 +791,7 @@ function toggleWatchedKelas(kelasUpper) {
 
 function onRuangSelectChange(val) {
   selectedRuang = String(val || '').trim();
+  resetLockedWatchBaseline();
   saveWatchState();
   renderKelasPickerButtons();
   renderProctorActiveMapelBanner();
@@ -736,6 +800,7 @@ function onRuangSelectChange(val) {
 
 function onSesiSelectChange(val) {
   selectedSesi = String(val || '').trim();
+  resetLockedWatchBaseline();
   saveWatchState();
   renderWatchedStudents();
 }
@@ -744,6 +809,7 @@ function resetAllSelectedScope() {
   selectedKelasSet.clear();
   selectedRuang = '';
   selectedSesi = '';
+  resetLockedWatchBaseline();
   const sesiEl = document.getElementById('proctor-select-sesi');
   if (sesiEl) sesiEl.value = '';
   const ruangEl = document.getElementById('proctor-select-ruang');
@@ -761,13 +827,28 @@ function setProctorStatusFilter(st) {
     '': 'kpi-card-all',
     'LOCKED': 'kpi-card-locked',
     'Sedang Ujian': 'kpi-card-sedang',
-    'Belum Ujian': 'kpi-card-belum'
+    'Belum Ujian': 'kpi-card-belum',
+    'Sudah Ujian': 'kpi-card-selesai'
   };
   Object.entries(mapIds).forEach(([k, id]) => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('active-kpi', k === selectedStatusFilter);
   });
+  const mobLockedBtn = document.getElementById('btn-mobile-filter-locked');
+  if (mobLockedBtn) mobLockedBtn.classList.toggle('is-active', selectedStatusFilter === 'LOCKED');
   renderWatchedStudents();
+}
+
+function toggleProctorLockedQuickFilter() {
+  if (!hasActiveScopeSelected()) {
+    Swal.fire('Pilih Kelas Dulu', 'Ketuk kelas yang sedang diawasi terlebih dahulu.', 'info');
+    return;
+  }
+  setProctorStatusFilter('LOCKED');
+  const target = document.getElementById('proctor-student-list-container') || document.getElementById('proctor-active-workspace');
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function getScopedStudentsForProctor() {
@@ -802,6 +883,9 @@ function renderWatchedStudents() {
     emptyPrompt?.classList.remove('d-none');
     workspace?.classList.add('d-none');
     if (subtitle) subtitle.innerText = 'Pilih kelas yang sedang Bapak/Ibu awasi';
+    const mobBadge = document.getElementById('mobile-locked-badge');
+    if (mobBadge) mobBadge.classList.add('d-none');
+    resetLockedWatchBaseline();
     return;
   }
 
@@ -855,6 +939,20 @@ function renderWatchedStudents() {
   setTxt('kpi-proctor-sedang', sedang);
   setTxt('kpi-proctor-selesai', selesai);
   setTxt('kpi-proctor-belum', belum);
+
+  const mobBadge = document.getElementById('mobile-locked-badge');
+  if (mobBadge) {
+    if (locked > 0) {
+      mobBadge.innerText = locked > 99 ? '99+' : String(locked);
+      mobBadge.classList.remove('d-none');
+    } else {
+      mobBadge.classList.add('d-none');
+    }
+  }
+  const mobLockedBtn = document.getElementById('btn-mobile-filter-locked');
+  if (mobLockedBtn) mobLockedBtn.classList.toggle('is-active', selectedStatusFilter === 'LOCKED');
+
+  checkAndAlertNewlyLockedStudents(scoped);
 
   if (!container) return;
 
@@ -927,7 +1025,7 @@ function renderWatchedStudents() {
         const klsActivePakets = getMatchingPaketsForKelas(pKelasNorm, activeGlobalPakets);
         const klsMapelText = summarizePaketNamesCompact(klsActivePakets);
         const klsMapelBadge = klsMapelText
-          ? `<span class="badge bg-white text-primary border border-primary-subtle fw-semibold text-wrap text-end"><i class="bi bi-book-half me-1"></i>${escapeHtmlP(klsMapelText)}</span>`
+          ? `<span class="badge bg-white text-primary border border-primary-subtle fw-semibold text-wrap text-start text-sm-end"><i class="bi bi-book-half me-1"></i>${escapeHtmlP(klsMapelText)}</span>`
           : `<span class="badge bg-light text-muted border fw-normal">Belum ada mapel aktif</span>`;
         htmlItems.push(`
           <div class="px-3 py-2 mt-1 rounded-3 bg-primary-subtle border border-primary-subtle text-primary fw-bold small d-flex align-items-center justify-content-between flex-wrap gap-1">
@@ -962,7 +1060,7 @@ function renderWatchedStudents() {
     }
 
     const unlockBtn = isLocked
-      ? `<button class="btn btn-success btn-sm fw-bold px-3 shadow-sm" onclick="proctorUnlockStudent('${escapeAttrP(p.id)}', '${escapeAttrP(p.nama_lengkap)}', '${escapeAttrP(shardId)}')">
+      ? `<button class="btn btn-success btn-sm fw-bold px-3 shadow-sm proctor-btn-unlock" onclick="proctorUnlockStudent('${escapeAttrP(p.id)}', '${escapeAttrP(p.nama_lengkap)}', '${escapeAttrP(shardId)}')">
            <i class="bi bi-unlock-fill me-1"></i>Buka Kunci
          </button>`
       : '';
@@ -985,13 +1083,15 @@ function renderWatchedStudents() {
          </button>`
       : '';
 
+    const actionButtonsHtml = [unlockBtn, resetHpBtn, resetSesiBtn, forceFinishBtn].filter(Boolean).join('');
+
     htmlItems.push(`
       <div class="${cardCls}">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div class="min-w-0">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-2">
+          <div class="min-w-0 flex-grow-1">
             <div class="d-flex align-items-center flex-wrap gap-1 mb-1">
               <span class="text-muted small fw-semibold me-1">${idx + 1}.</span>
-              <strong class="text-dark" style="font-size: 0.95rem;">${escapeHtmlP(p.nama_lengkap)}</strong>
+              <strong class="text-dark" style="font-size: 0.96rem;">${escapeHtmlP(p.nama_lengkap)}</strong>
               <span class="badge bg-light text-primary border font-monospace">${escapeHtmlP(p.username)}</span>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-1">
@@ -1003,12 +1103,7 @@ function renderWatchedStudents() {
             </div>
           </div>
 
-          <div class="d-flex align-items-center flex-wrap gap-1 ms-auto">
-            ${unlockBtn}
-            ${resetHpBtn}
-            ${resetSesiBtn}
-            ${forceFinishBtn}
-          </div>
+          ${actionButtonsHtml ? `<div class="proctor-card-actions flex-shrink-0">${actionButtonsHtml}</div>` : ''}
         </div>
       </div>
     `);
@@ -1172,7 +1267,19 @@ async function copyProctorAttendanceWA() {
   }
 }
 
+async function copyProctorToken() {
+  const token = (document.getElementById('proctor-active-token')?.innerText || '').trim();
+  if (!token || token === '------') return;
+  try {
+    await navigator.clipboard.writeText(token);
+    Swal.fire({ toast: true, position: 'top', icon: 'success', title: `Token ${token} disalin!`, timer: 1600, showConfirmButton: false });
+  } catch (e) {
+    Swal.fire({ title: 'Token Aktif', input: 'text', inputValue: token });
+  }
+}
+
 window.refreshProctorData = refreshProctorData;
+window.copyProctorToken = copyProctorToken;
 window.toggleWatchedKelas = toggleWatchedKelas;
 window.setPickerJurusanFilter = setPickerJurusanFilter;
 window.onRuangSelectChange = onRuangSelectChange;
@@ -1182,6 +1289,7 @@ window.setKelasPickerVisible = setKelasPickerVisible;
 window.toggleKelasPickerBox = toggleKelasPickerBox;
 window.saveProctorName = saveProctorName;
 window.setProctorStatusFilter = setProctorStatusFilter;
+window.toggleProctorLockedQuickFilter = toggleProctorLockedQuickFilter;
 window.renderWatchedStudents = renderWatchedStudents;
 window.toggleProctorAutoRefresh = toggleProctorAutoRefresh;
 window.proctorUnlockStudent = proctorUnlockStudent;
