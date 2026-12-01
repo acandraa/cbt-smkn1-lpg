@@ -186,7 +186,7 @@
             timer: 1800,
             showConfirmButton: false
           }).then(() => {
-            window.location.href = 'ujian.html?v=93';
+            window.location.href = 'ujian.html?v=94';
           });
           return true;
         } catch (takeoverErr) {
@@ -259,7 +259,7 @@
           return;
         }
 
-        window.location.href = 'ujian.html?v=93';
+        window.location.href = 'ujian.html?v=94';
       } catch (err) {
         if (err && err.code === 'MULTI_DEVICE_ACTIVE') {
           const moved = await handleMultiDeviceTakeoverModal(num, pass, err);

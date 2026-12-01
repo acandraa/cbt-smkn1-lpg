@@ -993,6 +993,19 @@ async function mulaiUjianCBT() {
     Swal.fire('Akses Ditolak', 'Ujian wajib dikerjakan menggunakan aplikasi resmi ExamBrowser Android.', 'error');
     return;
   }
+  if (isInsideNativeExamBrowser() && window.AndroidExamBrowser && typeof window.AndroidExamBrowser.isScreenPinned === 'function' && !window.AndroidExamBrowser.isScreenPinned()) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Layar Terkunci Belum Aktif',
+      text: 'Aktifkan mode Layar Terkunci (Screen Pinning) terlebih dahulu sebelum memulai ujian.',
+      confirmButtonText: 'Aktifkan Layar Terkunci'
+    }).then(() => {
+      if (typeof window.AndroidExamBrowser.requestPinScreen === 'function') {
+        window.AndroidExamBrowser.requestPinScreen();
+      }
+    });
+    return;
+  }
   const settings = await DB.getSettings();
   if (settings && typeof syncNativeExamBrowserExitPin === 'function') {
     syncNativeExamBrowserExitPin(settings);

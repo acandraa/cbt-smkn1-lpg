@@ -29,6 +29,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -45,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvBlockerTitle: TextView
     private lateinit var tvBlockerReason: TextView
     private lateinit var tvBlockerDetails: TextView
+    private lateinit var btnActivateLock: Button
     private lateinit var btnOpenSettings: Button
     private lateinit var btnBlockerRetry: Button
 
@@ -52,8 +54,11 @@ class MainActivity : AppCompatActivity() {
     private var isExamActiveInWeb = false
     private var isSystemDialogShowing = false
     private var leftAppDuringExam = false
+    private var wasLockedByViolation = false
     private var hasLoadedStartUrl = false
+    private var settingsTargetAction = Settings.ACTION_ACCESSIBILITY_SETTINGS
     private var lastObscuredTouchReportedAt = 0L
+    private var lastUnpinnedViolationReportedAt = 0L
 
     private val watchdogRunnable = object : Runnable {
         override fun run() {
@@ -89,7 +94,8 @@ class MainActivity : AppCompatActivity() {
 
         if (runSecurityChecks(fromTouch = false)) {
             loadPortal()
-            attemptAutoLockTask()
+        } else {
+            attemptAutoLockTask(force = true)
         }
     }
 
@@ -104,25 +110,34 @@ class MainActivity : AppCompatActivity() {
         tvBlockerTitle = findViewById(R.id.tv_blocker_title)
         tvBlockerReason = findViewById(R.id.tv_blocker_reason)
         tvBlockerDetails = findViewById(R.id.tv_blocker_details)
+        btnActivateLock = findViewById(R.id.btn_activate_lock)
         btnOpenSettings = findViewById(R.id.btn_open_settings)
         btnBlockerRetry = findViewById(R.id.btn_blocker_retry)
+
+        btnActivateLock.setOnClickListener {
+            attemptAutoLockTask(force = true)
+        }
 
         btnOpenSettings.setOnClickListener {
             isSystemDialogShowing = true
             try {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                startActivity(Intent(settingsTargetAction))
             } catch (_: Exception) {
-                Toast.makeText(this, "Buka Pengaturan > Aksesibilitas secara manual.", Toast.LENGTH_LONG).show()
+                try {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Buka Pengaturan perangkat secara manual.", Toast.LENGTH_LONG).show()
+                }
             }
         }
 
         btnBlockerRetry.setOnClickListener {
+            wasLockedByViolation = false
             if (runSecurityChecks(fromTouch = false)) {
                 hideBlocker()
                 if (!hasLoadedStartUrl) {
                     loadPortal()
                 }
-                attemptAutoLockTask()
             }
         }
     }
@@ -140,7 +155,8 @@ class MainActivity : AppCompatActivity() {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.cacheMode = WebSettings.LOAD_NO_CACHE
+        webView.clearCache(true)
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         settings.setSupportZoom(false)
@@ -357,6 +373,7 @@ class MainActivity : AppCompatActivity() {
             val now = System.currentTimeMillis()
             if (now - lastObscuredTouchReportedAt > 2000L) {
                 lastObscuredTouchReportedAt = now
+                wasLockedByViolation = true
                 showBlocker(
                     title = "Aplikasi Floating / Overlay Terdeteksi!",
                     reason = "Tutup seluruh aplikasi mengambang (floating window, asisten layar, chat bubble, atau filter layar) untuk melanjutkan ujian.",
@@ -375,8 +392,14 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) {
             isSystemDialogShowing = false
             enableImmersiveMode()
-            runSecurityChecks(fromTouch = false)
+            if (runSecurityChecks(fromTouch = false) && !wasLockedByViolation) {
+                hideBlocker()
+                if (!hasLoadedStartUrl) {
+                    loadPortal()
+                }
+            }
         } else if (!isSystemDialogShowing) {
+            wasLockedByViolation = true
             showBlocker(
                 title = "Fokus Layar Terputus!",
                 reason = "Terdeteksi aplikasi lain, asisten AI, panel samping, atau notifikasi interaktif mengambil fokus layar.",
@@ -391,6 +414,7 @@ class MainActivity : AppCompatActivity() {
         super.onUserLeaveHint()
         if (!isSystemDialogShowing) {
             leftAppDuringExam = true
+            wasLockedByViolation = true
             showBlocker(
                 title = "Terdeteksi Meninggalkan ExamBrowser!",
                 reason = "Siswa dilarang berpindah ke aplikasi lain atau menekan tombol Home/Recent Apps selama ujian berlangsung.",
@@ -444,7 +468,9 @@ class MainActivity : AppCompatActivity() {
                 title = "Accessibility Service Terdeteksi!",
                 reason = "Matikan seluruh layanan Aksesibilitas (seperti Auto-Clicker, Pembaca Layar, atau layanan aplikasi pihak ketiga) sebelum memulai atau melanjutkan ujian.",
                 details = detailList,
-                showAccessibilityButton = true
+                showAccessibilityButton = true,
+                settingsAction = Settings.ACTION_ACCESSIBILITY_SETTINGS,
+                settingsLabel = "Buka Pengaturan Aksesibilitas"
             )
             if (!fromTouch) {
                 notifyWebSecurityViolation("Terdeteksi Accessibility Service aktif: ${accCheck.serviceNames.joinToString(", ")}")
@@ -452,7 +478,32 @@ class MainActivity : AppCompatActivity() {
             return false
         }
 
+        if (!SecurityHelper.isScreenPinned(this)) {
+            updateSecurityBadge()
+            showBlocker(
+                title = "Layar Terkunci Wajib Diaktifkan!",
+                reason = "Peserta wajib menggunakan mode Layar Terkunci (Screen Pinning). Jika masih status 'Belum Terkunci', ujian tidak dapat dibuka.",
+                details = "1. Ketuk tombol 'Aktifkan Layar Terkunci' lalu pilih Ya / Mengerti / Sematkan.\n2. Jika pop-up tidak muncul, ketuk 'Pengaturan Keamanan HP' dan aktifkan fitur Sematkan Aplikasi (App Pinning).",
+                showAccessibilityButton = true,
+                showActivateLockButton = true,
+                settingsAction = Settings.ACTION_SECURITY_SETTINGS,
+                settingsLabel = "Pengaturan Keamanan HP"
+            )
+            val now = System.currentTimeMillis()
+            if (isExamActiveInWeb && now - lastUnpinnedViolationReportedAt > 3000L) {
+                lastUnpinnedViolationReportedAt = now
+                notifyWebSecurityViolation("Mode Layar Terkunci (Screen Pinning) dilepas saat ujian aktif.")
+            }
+            return false
+        }
+
         updateSecurityBadge()
+        if (!wasLockedByViolation) {
+            hideBlocker()
+            if (!hasLoadedStartUrl) {
+                loadPortal()
+            }
+        }
         return true
     }
 
@@ -460,7 +511,10 @@ class MainActivity : AppCompatActivity() {
         title: String,
         reason: String,
         details: String?,
-        showAccessibilityButton: Boolean
+        showAccessibilityButton: Boolean,
+        showActivateLockButton: Boolean = false,
+        settingsAction: String = Settings.ACTION_ACCESSIBILITY_SETTINGS,
+        settingsLabel: String = "Buka Pengaturan Aksesibilitas"
     ) {
         tvBlockerTitle.text = title
         tvBlockerReason.text = reason
@@ -470,6 +524,9 @@ class MainActivity : AppCompatActivity() {
         } else {
             tvBlockerDetails.visibility = View.GONE
         }
+        btnActivateLock.visibility = if (showActivateLockButton) View.VISIBLE else View.GONE
+        settingsTargetAction = settingsAction
+        btnOpenSettings.text = settingsLabel
         btnOpenSettings.visibility = if (showAccessibilityButton) View.VISIBLE else View.GONE
         blockerOverlay.visibility = View.VISIBLE
     }
@@ -481,6 +538,9 @@ class MainActivity : AppCompatActivity() {
     private fun updateSecurityBadge() {
         val pinned = SecurityHelper.isScreenPinned(this)
         securityBadge.text = if (pinned) getString(R.string.status_locked) else getString(R.string.status_secure)
+        securityBadge.setBackgroundColor(
+            ContextCompat.getColor(this, if (pinned) R.color.cbt_success else R.color.cbt_danger)
+        )
     }
 
     private fun enableImmersiveMode() {
@@ -515,7 +575,7 @@ class MainActivity : AppCompatActivity() {
         fun isExamBrowser(): Boolean = true
 
         @JavascriptInterface
-        fun getVersion(): String = "1.0.0"
+        fun getVersion(): String = "1.2.0"
 
         @JavascriptInterface
         fun isScreenPinned(): Boolean = SecurityHelper.isScreenPinned(this@MainActivity)

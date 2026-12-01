@@ -68,86 +68,107 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <ProgressBar
-            android:id="@+id/web_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:indeterminate="false"
-            android:max="100"
-            android:progressTint="@color/cbt_primary"
-            android:visibility="gone" />
-
-        <WebView
-            android:id="@+id/exam_webview"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
-    </LinearLayout>
+            android:layout_weight="1">
 
-    <!-- Native Anti-Cheat / Accessibility / Overlay Security Blocker -->
-    <LinearLayout
-        android:id="@+id/security_blocker_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/cbt_dark_overlay"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="24dp"
-        android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tv_blocker_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="Akses Ujian Ditahan"
-            android:textColor="#FF6B6B"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+                <ProgressBar
+                    android:id="@+id/web_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:indeterminate="false"
+                    android:max="100"
+                    android:progressTint="@color/cbt_primary"
+                    android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/tv_blocker_reason"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
-            android:lineSpacingExtra="4dp"
-            android:text="Terdeteksi pelanggaran keamanan perangkat."
-            android:textColor="@android:color/white"
-            android:textSize="14sp" />
+                <WebView
+                    android:id="@+id/exam_webview"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+            </LinearLayout>
 
-        <TextView
-            android:id="@+id/tv_blocker_details"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="#33FFFFFF"
-            android:padding="12dp"
-            android:textColor="#FFE082"
-            android:textSize="13sp"
-            android:visibility="gone" />
+            <!-- Native Anti-Cheat / Screen Pinning / Accessibility / Overlay Security Blocker -->
+            <LinearLayout
+                android:id="@+id/security_blocker_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/cbt_dark_overlay"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="24dp"
+                android:visibility="gone">
 
-        <Button
-            android:id="@+id/btn_open_settings"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:backgroundTint="@color/cbt_warning"
-            android:text="Buka Pengaturan Aksesibilitas"
-            android:textColor="@android:color/black"
-            android:visibility="gone" />
+                <TextView
+                    android:id="@+id/tv_blocker_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="Akses Ujian Ditahan"
+                    android:textColor="#FF6B6B"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btn_blocker_retry"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:backgroundTint="@color/cbt_primary"
-            android:text="Periksa Ulang &amp; Lanjutkan"
-            android:textColor="@android:color/white" />
+                <TextView
+                    android:id="@+id/tv_blocker_reason"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:lineSpacingExtra="4dp"
+                    android:text="Terdeteksi pelanggaran keamanan perangkat."
+                    android:textColor="@android:color/white"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tv_blocker_details"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="#33FFFFFF"
+                    android:padding="12dp"
+                    android:textColor="#FFE082"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btn_activate_lock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:backgroundTint="@color/cbt_success"
+                    android:text="Aktifkan Layar Terkunci"
+                    android:textColor="@android:color/white"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btn_open_settings"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="@color/cbt_warning"
+                    android:text="Buka Pengaturan Aksesibilitas"
+                    android:textColor="@android:color/black"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btn_blocker_retry"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="@color/cbt_primary"
+                    android:text="Periksa Ulang &amp; Lanjutkan"
+                    android:textColor="@android:color/white" />
+            </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 
 </FrameLayout>
