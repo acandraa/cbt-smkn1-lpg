@@ -814,6 +814,15 @@ async function loadSettings() {
     if (ebPinEl) {
       ebPinEl.value = (data.exambrowser_pin && String(data.exambrowser_pin).trim()) ? String(data.exambrowser_pin).trim() : '123456';
     }
+    if (typeof DB.getPortalAccessConfig === 'function') {
+      try {
+        const portalCfg = await DB.getPortalAccessConfig();
+        const portalEl = document.getElementById('settings-portal-active');
+        const reqEbEl = document.getElementById('settings-require-exambrowser');
+        if (portalEl && portalCfg) portalEl.checked = portalCfg.portal_aktif !== false;
+        if (reqEbEl && portalCfg) reqEbEl.checked = Boolean(portalCfg.wajib_exambrowser);
+      } catch (e2) {}
+    }
   } catch (err) {
     console.error("Gagal memuat pengaturan:", err);
   } finally {
@@ -842,6 +851,13 @@ async function handleSettingsUpdate(e) {
 
   try {
     await DB.saveSettings(duration, passing, showScore, token, useToken, randomize, jamSelesai || null, ebPin);
+    if (typeof DB.savePortalAccessConfig === 'function') {
+      const portalEl = document.getElementById('settings-portal-active');
+      const reqEbEl = document.getElementById('settings-require-exambrowser');
+      const portalAktif = portalEl ? portalEl.checked : true;
+      const wajibEb = reqEbEl ? reqEbEl.checked : false;
+      await DB.savePortalAccessConfig(portalAktif, wajibEb);
+    }
     Swal.fire('Berhasil', 'Pengaturan Ujian disimpan.', 'success');
     await loadSettings();
   } catch (err) {

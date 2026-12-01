@@ -114,16 +114,27 @@
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Configs & Auth -->
-  <script src="js/config.js?v=94"></script>
+  <script src="js/config.js?v=95"></script>
   <script src="js/supabase-config.js?v=93"></script>
-  <script src="js/db-adapter.js?v=94"></script>
-  <script src="js/auth.js?v=94"></script>
+  <script src="js/db-adapter.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
 
   <script>
     // Show configuration warnings or local demo notice
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
+      const btnLogin = document.getElementById('btn-login-peserta');
+      const prevHtml = btnLogin ? btnLogin.innerHTML : '';
+      if (btnLogin) {
+        btnLogin.disabled = true;
+        btnLogin.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Memeriksa akses...';
+      }
       if (typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
-        if (!Auth.enforceExamBrowserForStudentPage()) return;
+        const ok = await Auth.enforceExamBrowserForStudentPage();
+        if (!ok) return;
+      }
+      if (btnLogin) {
+        btnLogin.disabled = false;
+        btnLogin.innerHTML = prevHtml;
       }
       if (!window.CBT_CONFIG.isConfigured) {
         document.getElementById('config-warning').className = 'alert alert-info';
@@ -193,7 +204,7 @@
           timer: 1500,
           showConfirmButton: false
         }).then(() => {
-          window.location.href = 'ujian.html?v=94';
+          window.location.href = 'ujian.html?v=95';
         });
       } catch (err) {
         Swal.fire('Login Gagal', err.message || 'Terjadi kesalahan.', 'error');

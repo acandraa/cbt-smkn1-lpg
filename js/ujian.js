@@ -140,14 +140,14 @@ async function handleRemoteExamResetByAdmin() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  // Wajib dibuka melalui ExamBrowser Android (blokir akses browser biasa)
-  if (window.CBT_REQUIRE_EXAMBROWSER !== false && !isInsideNativeExamBrowser()) {
-    const ov = document.getElementById('loading-overlay');
-    if (ov) ov.classList.add('d-none');
-    if (typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
-      Auth.enforceExamBrowserForStudentPage();
+  // Periksa status Buka/Tutup Link & Wajib ExamBrowser dari pengaturan Admin
+  if (typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
+    const allowed = await Auth.enforceExamBrowserForStudentPage();
+    if (!allowed) {
+      const ov = document.getElementById('loading-overlay');
+      if (ov) ov.classList.add('d-none');
+      return;
     }
-    return;
   }
 
   // Validate student session via DB adapter (supports local mock & cloud)
@@ -989,9 +989,12 @@ async function cetakKartuPesertaPDF() {
 // -------------------------------------------------------------
 
 async function mulaiUjianCBT() {
-  if (window.CBT_REQUIRE_EXAMBROWSER !== false && !isInsideNativeExamBrowser()) {
-    Swal.fire('Akses Ditolak', 'Ujian wajib dikerjakan menggunakan aplikasi resmi ExamBrowser Android.', 'error');
-    return;
+  if (typeof Auth !== 'undefined' && typeof Auth.checkPortalAccessAsync === 'function') {
+    const access = await Auth.checkPortalAccessAsync();
+    if (!access.allowed) {
+      Swal.fire('Akses Ditolak', access.errorMessage, 'error');
+      return;
+    }
   }
   if (isInsideNativeExamBrowser() && window.AndroidExamBrowser && typeof window.AndroidExamBrowser.isScreenPinned === 'function' && !window.AndroidExamBrowser.isScreenPinned()) {
     Swal.fire({

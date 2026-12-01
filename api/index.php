@@ -620,6 +620,33 @@ try {
         }
 
         // ---------------- PENGATURAN ----------------
+        case 'getPortalAccess': {
+            try { db()->query("SELECT portal_aktif FROM pengaturan_ujian LIMIT 1"); }
+            catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN portal_aktif TINYINT(1) NOT NULL DEFAULT 1"); }
+            try { db()->query("SELECT wajib_exambrowser FROM pengaturan_ujian LIMIT 1"); }
+            catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN wajib_exambrowser TINYINT(1) NOT NULL DEFAULT 0"); }
+            $row = fetchOne('SELECT portal_aktif, wajib_exambrowser FROM pengaturan_ujian WHERE id = 1');
+            respond([
+                'portal_aktif' => $row ? (bool)(int)($row['portal_aktif'] ?? 1) : true,
+                'wajib_exambrowser' => $row ? (bool)(int)($row['wajib_exambrowser'] ?? 0) : false,
+            ]);
+        }
+
+        case 'savePortalAccess': {
+            requireAdmin();
+            try { db()->query("SELECT portal_aktif FROM pengaturan_ujian LIMIT 1"); }
+            catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN portal_aktif TINYINT(1) NOT NULL DEFAULT 1"); }
+            try { db()->query("SELECT wajib_exambrowser FROM pengaturan_ujian LIMIT 1"); }
+            catch (Throwable $e) { db()->exec("ALTER TABLE pengaturan_ujian ADD COLUMN wajib_exambrowser TINYINT(1) NOT NULL DEFAULT 0"); }
+            $pAktif = toBit($req['portal_aktif'] ?? true);
+            $wEb = toBit($req['wajib_exambrowser'] ?? false);
+            exec_sql('UPDATE pengaturan_ujian SET portal_aktif = ?, wajib_exambrowser = ?, updated_at = UTC_TIMESTAMP() WHERE id = 1', [$pAktif, $wEb]);
+            respond([
+                'portal_aktif' => (bool)$pAktif,
+                'wajib_exambrowser' => (bool)$wEb,
+            ]);
+        }
+
         case 'getSettings':
             requireAnyLogin();
             respond(fetchOne('SELECT * FROM pengaturan_ujian WHERE id = 1'));

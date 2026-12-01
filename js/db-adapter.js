@@ -407,6 +407,12 @@ const DB = {
   PAKET_SYS_ROW_ID: '00000000-0000-4000-8000-000000000997',
   SETTINGS_SYS_ROW_ID: '00000000-0000-4000-8000-000000000996',
   PENGAWAS_SYS_ROW_ID: '00000000-0000-4000-8000-000000000995',
+  PORTAL_CFG_PAKET_ID: '00000000-0000-4000-8000-000000000991',
+
+  _isPortalCfgPaket(p) {
+    if (!p) return false;
+    return p.id === this.PORTAL_CFG_PAKET_ID || p.nama_paket === '__CBT_PORTAL_ACCESS__';
+  },
 
   _defaultPengawasRegistry() {
     return {
@@ -799,7 +805,7 @@ const DB = {
   },
 
   async syncPublicPaketCatalog(paketList = []) {
-    const list = Array.isArray(paketList) ? paketList.filter(p => p && p.id) : [];
+    const list = Array.isArray(paketList) ? paketList.filter(p => p && p.id && !this._isPortalCfgPaket(p)) : [];
     if (list.length === 0) return [];
     if (this.isLocal()) return list;
 
@@ -2359,6 +2365,7 @@ const DB = {
         results.forEach(res => {
           if (res.status === 'fulfilled' && Array.isArray(res.value)) {
             res.value.forEach(item => {
+              if (this._isPortalCfgPaket(item)) return;
               const key = item.id || (item.nama_paket || '').toUpperCase().trim();
               if (key && !mapById.has(key)) {
                 mapById.set(key, item);
@@ -2368,20 +2375,102 @@ const DB = {
         });
         const list = Array.from(mapById.values());
         if (list.length > 0) return list;
-        return await this.getPublicPaketCatalog();
+        return (await this.getPublicPaketCatalog()).filter(p => !this._isPortalCfgPaket(p));
       }
       const { data, error } = await window.supabaseClient
         .from('paket_soal')
         .select('*')
         .order('created_at', { ascending: false });
       if (error) {
-        const pubFallback = await this.getPublicPaketCatalog();
+        const pubFallback = (await this.getPublicPaketCatalog()).filter(p => !this._isPortalCfgPaket(p));
         if (pubFallback.length > 0) return pubFallback;
         throw error;
       }
-      if (Array.isArray(data) && data.length > 0) return data;
-      return await this.getPublicPaketCatalog();
+      const filtered = (data || []).filter(p => !this._isPortalCfgPaket(p));
+      if (filtered.length > 0) return filtered;
+      return (await this.getPublicPaketCatalog()).filter(p => !this._isPortalCfgPaket(p));
     }
+  },
+
+  async getPortalAccessConfig() {
+    const defCfg = {
+      portal_aktif: true,
+      wajib_exambrowser: Boolean(window.CBT_REQUIRE_EXAMBROWSER)
+    };
+    if (this.isLocal()) {
+      try {
+        const raw = localStorage.getItem('CBT_LOCAL_PORTAL_ACCESS');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            portal_aktif: parsed.portal_aktif !== undefined ? Boolean(parsed.portal_aktif) : true,
+            wajib_exambrowser: parsed.wajib_exambrowser !== undefined ? Boolean(parsed.wajib_exambrowser) : defCfg.wajib_exambrowser
+          };
+        }
+        const localSettings = JSON.parse(localStorage.getItem('CBT_LOCAL_PENGATURAN') || 'null');
+        if (localSettings) {
+          return {
+            portal_aktif: localSettings.portal_aktif !== undefined ? Boolean(localSettings.portal_aktif) : true,
+            wajib_exambrowser: localSettings.wajib_exambrowser !== undefined ? Boolean(localSettings.wajib_exambrowser) : defCfg.wajib_exambrowser
+          };
+        }
+      } catch (e) {}
+      return defCfg;
+    }
+    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+    const client = (shards[0] && shards[0].client) || window.supabaseClient;
+    if (!client) return defCfg;
+    try {
+      const queryPromise = client
+        .from('paket_soal')
+        .select('id, jurusan, kelas')
+        .eq('id', this.PORTAL_CFG_PAKET_ID)
+        .maybeSingle();
+      const timeoutPromise = new Promise(resolve => setTimeout(() => resolve({ data: null, timeout: true }), 3500));
+      const res = await Promise.race([queryPromise, timeoutPromise]);
+      const row = res && res.data;
+      if (row) {
+        return {
+          portal_aktif: String(row.jurusan || 'OPEN').toUpperCase() !== 'CLOSED',
+          wajib_exambrowser: String(row.kelas || '').toUpperCase() === 'EXAMBRO_ONLY'
+        };
+      }
+    } catch (e) {}
+    return defCfg;
+  },
+
+  async savePortalAccessConfig(portalAktif, wajibExambrowser) {
+    const cfg = {
+      portal_aktif: portalAktif !== false,
+      wajib_exambrowser: Boolean(wajibExambrowser)
+    };
+    try {
+      localStorage.setItem('CBT_LOCAL_PORTAL_ACCESS', JSON.stringify(cfg));
+    } catch (e) {}
+
+    if (this.isLocal()) {
+      return cfg;
+    }
+
+    const payload = {
+      id: this.PORTAL_CFG_PAKET_ID,
+      nama_paket: '__CBT_PORTAL_ACCESS__',
+      jurusan: cfg.portal_aktif ? 'OPEN' : 'CLOSED',
+      kelas: cfg.wajib_exambrowser ? 'EXAMBRO_ONLY' : 'ANY_BROWSER',
+      jadwal_mulai: '1970-01-01T00:00:00.000Z',
+      jadwal_selesai: '1970-01-01T00:00:00.000Z'
+    };
+
+    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+    const clients = shards.length > 0 ? shards.map(s => s.client).filter(Boolean) : [window.supabaseClient].filter(Boolean);
+    await Promise.allSettled(clients.map(async (client) => {
+      await this.ensureAdminAuth(client);
+      await this.executeWithAdminAuth(client, async (c) => {
+        const { error } = await c.from('paket_soal').upsert(payload, { onConflict: 'id' });
+        if (error) throw error;
+      });
+    }));
+    return cfg;
   },
 
   _compactPaketForVarchar50(payload) {
@@ -3249,8 +3338,11 @@ const DB = {
   },
 
   async loginPeserta(username, password, options = {}) {
-    if (window.CBT_REQUIRE_EXAMBROWSER !== false && (typeof Auth === 'undefined' || typeof Auth.isInsideExamBrowser !== 'function' || !Auth.isInsideExamBrowser())) {
-      throw new Error("Akses ditolak: Portal ujian wajib dibuka melalui aplikasi resmi ExamBrowser Android SMKN 1 Lempuing.");
+    if (typeof Auth !== 'undefined' && typeof Auth.checkPortalAccessAsync === 'function') {
+      const access = await Auth.checkPortalAccessAsync();
+      if (!access.allowed) {
+        throw new Error(access.errorMessage);
+      }
     }
     if (this.isLocal()) {
       this.initLocalData();
@@ -3854,7 +3946,7 @@ const DB = {
             } catch (e) {}
 
             if (cleanPakets.length > 0) {
-              try { await c.from('paket_soal').delete().neq('id', ZERO_UUID); } catch (e) {}
+              try { await c.from('paket_soal').delete().neq('id', ZERO_UUID).neq('id', this.PORTAL_CFG_PAKET_ID); } catch (e) {}
             }
           }
 
@@ -4160,6 +4252,26 @@ const DB = {
 const DB_PHP = {
   getSettings() { return DB.api('getSettings'); },
 
+  async getPortalAccessConfig() {
+    try {
+      const res = await DB.api('getPortalAccess');
+      if (res && typeof res === 'object') {
+        return {
+          portal_aktif: res.portal_aktif !== undefined ? Boolean(res.portal_aktif) : true,
+          wajib_exambrowser: res.wajib_exambrowser !== undefined ? Boolean(res.wajib_exambrowser) : Boolean(window.CBT_REQUIRE_EXAMBROWSER)
+        };
+      }
+    } catch (e) {}
+    return { portal_aktif: true, wajib_exambrowser: Boolean(window.CBT_REQUIRE_EXAMBROWSER) };
+  },
+
+  savePortalAccessConfig(portalAktif, wajibExambrowser) {
+    return DB.api('savePortalAccess', {
+      portal_aktif: portalAktif !== false,
+      wajib_exambrowser: Boolean(wajibExambrowser)
+    });
+  },
+
   saveSettings(durasi, passing, tampilkanNilai, tokenUjian, tokenAktif, acakSoal, jamTombolSelesai = null, examBrowserPin = null) {
     const rawJam = String(jamTombolSelesai || '').trim();
     const jamSelesai = /^\d{1,2}:\d{2}$/.test(rawJam) ? rawJam : null;
@@ -4437,8 +4549,11 @@ const DB_PHP = {
   },
 
   async loginPeserta(username, password, options = {}) {
-    if (window.CBT_REQUIRE_EXAMBROWSER !== false && (typeof Auth === 'undefined' || typeof Auth.isInsideExamBrowser !== 'function' || !Auth.isInsideExamBrowser())) {
-      throw new Error("Akses ditolak: Portal ujian wajib dibuka melalui aplikasi resmi ExamBrowser Android SMKN 1 Lempuing.");
+    if (typeof Auth !== 'undefined' && typeof Auth.checkPortalAccessAsync === 'function') {
+      const access = await Auth.checkPortalAccessAsync();
+      if (!access.allowed) {
+        throw new Error(access.errorMessage);
+      }
     }
     const deviceId = (typeof Auth !== 'undefined' && Auth.getOrCreateDeviceId) ? Auth.getOrCreateDeviceId() : '';
     try {

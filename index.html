@@ -98,15 +98,26 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=94"></script>
+  <script src="js/config.js?v=95"></script>
   <script src="js/supabase-config.js?v=93"></script>
-  <script src="js/db-adapter.js?v=94"></script>
-  <script src="js/auth.js?v=94"></script>
+  <script src="js/db-adapter.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
 
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
+      const btnLogin = document.getElementById('btn-login-peserta');
+      const prevHtml = btnLogin ? btnLogin.innerHTML : '';
+      if (btnLogin) {
+        btnLogin.disabled = true;
+        btnLogin.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Memeriksa akses...';
+      }
+      let allowed = true;
       if (typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
-        Auth.enforceExamBrowserForStudentPage();
+        allowed = await Auth.enforceExamBrowserForStudentPage();
+      }
+      if (allowed && btnLogin) {
+        btnLogin.disabled = false;
+        btnLogin.innerHTML = prevHtml;
       }
     });
 
@@ -186,7 +197,7 @@
             timer: 1800,
             showConfirmButton: false
           }).then(() => {
-            window.location.href = 'ujian.html?v=94';
+            window.location.href = 'ujian.html?v=95';
           });
           return true;
         } catch (takeoverErr) {
@@ -259,7 +270,7 @@
           return;
         }
 
-        window.location.href = 'ujian.html?v=94';
+        window.location.href = 'ujian.html?v=95';
       } catch (err) {
         if (err && err.code === 'MULTI_DEVICE_ACTIVE') {
           const moved = await handleMultiDeviceTakeoverModal(num, pass, err);
