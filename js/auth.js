@@ -1011,7 +1011,13 @@ const Auth = {
   // Kunci halaman peserta jika portal ditutup Admin atau wajib ExamBrowser
   async enforceExamBrowserForStudentPage() {
     const res = await this.checkPortalAccessAsync();
-    if (res.allowed) return true;
+    const existingBlocker = document.getElementById('exambrowser-required-blocker');
+    if (res.allowed) {
+      if (existingBlocker) {
+        window.location.reload();
+      }
+      return true;
+    }
 
     if (res.reason === 'PORTAL_CLOSED') {
       this._renderStudentAccessBlocker(

@@ -152,7 +152,7 @@ function getGuruAllowedPaketIds() {
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed.map(String);
-    } catch (e) {}
+    } catch (e) { }
   }
   return [];
 }
@@ -165,7 +165,7 @@ function getGuruPenugasanList() {
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
-    } catch (e) {}
+    } catch (e) { }
   }
   return [];
 }
@@ -188,7 +188,7 @@ function getOtherGuruOwnedPaketIds(excludeGuruId = null) {
     let pids = [];
     if (Array.isArray(g.paket_ids)) pids = g.paket_ids;
     else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-      try { pids = JSON.parse(g.paket_ids) || []; } catch (e) {}
+      try { pids = JSON.parse(g.paket_ids) || []; } catch (e) { }
     }
     pids.forEach(pid => { if (pid) ownedByOthers.add(String(pid)); });
   });
@@ -530,7 +530,7 @@ async function refreshAllData() {
         };
         try {
           sessionStorage.setItem('CBT_GURU_SESSION', JSON.stringify(currentAdminUser));
-        } catch (e) {}
+        } catch (e) { }
       }
     } catch (e) {
       console.warn('Gagal menyegarkan daftar guru:', e);
@@ -601,11 +601,11 @@ async function refreshAllData() {
 
     // Sinkronkan katalog master kelas & jurusan ke registri sistem agar daftar-guru.html selalu 100% seragam dengan Admin
     if (!isGuruMode() && typeof DB.syncMasterCatalog === 'function') {
-      DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => {});
+      DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => { });
     }
     // Sinkronkan katalog paket soal publik agar halaman daftar-guru.html tampil penuh di komputer lain tanpa login
     if (!isGuruMode() && typeof DB.syncPublicPaketCatalog === 'function' && allPaketUnfiltered.length > 0) {
-      DB.syncPublicPaketCatalog(allPaketUnfiltered).catch(() => {});
+      DB.syncPublicPaketCatalog(allPaketUnfiltered).catch(() => { });
     }
   } catch (err) {
     console.error("Gagal refreshAllData:", err);
@@ -615,7 +615,7 @@ async function refreshAllData() {
 async function refreshJurusanDanKelas() {
   await Promise.all([loadJurusan(), loadKelas()]);
   if (!isGuruMode() && typeof DB.syncMasterCatalog === 'function') {
-    DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => {});
+    DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => { });
   }
 }
 
@@ -642,7 +642,7 @@ function initAdminShardSelector() {
 }
 
 // Handler ketika admin mengganti server database aktif
-window.handleAdminShardSwitch = async function(shardId) {
+window.handleAdminShardSwitch = async function (shardId) {
   if (window.setActiveSupabaseShard) {
     const target = window.setActiveSupabaseShard(shardId);
     if (target) {
@@ -652,7 +652,7 @@ window.handleAdminShardSwitch = async function(shardId) {
           const { data } = await target.client.auth.getSession();
           if (!data || !data.session) {
             let syncCreds = null;
-            try { syncCreds = JSON.parse(sessionStorage.getItem('CBT_ADMIN_AUTH_SYNC') || 'null'); } catch (e) {}
+            try { syncCreds = JSON.parse(sessionStorage.getItem('CBT_ADMIN_AUTH_SYNC') || 'null'); } catch (e) { }
             const email = (syncCreds && syncCreds.email) || 'admin@smkn1lempuing.sch.id';
             const pass = (syncCreds && syncCreds.password) || 'admin123';
             await target.client.auth.signInWithPassword({ email, password: pass });
@@ -684,7 +684,7 @@ function switchTab(tabId) {
   }
   activeTab = tabId;
   const sections = ['dashboard', 'peserta', 'pengawas', 'guru', 'kesiapan', 'soal', 'jurusan', 'nilai', 'pengaturan'];
-  
+
   sections.forEach(sec => {
     const el = document.getElementById(`sec-${sec}`);
     if (el) {
@@ -821,7 +821,11 @@ async function loadSettings() {
         const reqEbEl = document.getElementById('settings-require-exambrowser');
         if (portalEl && portalCfg) portalEl.checked = portalCfg.portal_aktif !== false;
         if (reqEbEl && portalCfg) reqEbEl.checked = Boolean(portalCfg.wajib_exambrowser);
-      } catch (e2) {}
+        updatePortalAccessStatusBadge(
+          portalCfg ? portalCfg.portal_aktif !== false : true,
+          portalCfg ? Boolean(portalCfg.wajib_exambrowser) : false
+        );
+      } catch (e2) { }
     }
   } catch (err) {
     console.error("Gagal memuat pengaturan:", err);
@@ -864,6 +868,66 @@ async function handleSettingsUpdate(e) {
     Swal.fire('Gagal Menyimpan', err.message || 'Terjadi kesalahan.', 'error');
   }
 }
+
+function updatePortalAccessStatusBadge(portalAktif, wajibEb) {
+  const badge = document.getElementById('portal-access-status-badge');
+  if (!badge) return;
+  if (!portalAktif) {
+    badge.className = 'badge bg-danger';
+    badge.innerText = 'Link Siswa Ditutup';
+  } else if (wajibEb) {
+    badge.className = 'badge bg-warning text-dark';
+    badge.innerText = 'Terbuka (Wajib ExamBrowser)';
+  } else {
+    badge.className = 'badge bg-success';
+    badge.innerText = 'Link Terbuka (Chrome/Safari/ExamBrowser)';
+  }
+}
+
+async function quickTogglePortalAccess() {
+  const portalEl = document.getElementById('settings-portal-active');
+  const reqEbEl = document.getElementById('settings-require-exambrowser');
+  const portalAktif = portalEl ? portalEl.checked : true;
+  const wajibEb = reqEbEl ? reqEbEl.checked : false;
+  const badge = document.getElementById('portal-access-status-badge');
+  if (badge) {
+    badge.className = 'badge bg-secondary';
+    badge.innerText = 'Menyimpan...';
+  }
+  if (portalEl) portalEl.disabled = true;
+  if (reqEbEl) reqEbEl.disabled = true;
+  try {
+    if (typeof DB.savePortalAccessConfig === 'function') {
+      await DB.savePortalAccessConfig(portalAktif, wajibEb);
+    }
+    updatePortalAccessStatusBadge(portalAktif, wajibEb);
+    const msg = !portalAktif
+      ? 'Link portal siswa sekarang DITUTUP'
+      : (wajibEb ? 'Link terbuka (Wajib ExamBrowser)' : 'Link terbuka (Chrome / Safari / ExamBrowser)');
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: 'success',
+      title: msg,
+      showConfirmButton: false,
+      timer: 2500
+    });
+  } catch (err) {
+    Swal.fire('Gagal Mengubah Akses Link', err.message || 'Pastikan koneksi internet & sesi Admin aktif.', 'error');
+    if (typeof DB.getPortalAccessConfig === 'function') {
+      try {
+        const cur = await DB.getPortalAccessConfig();
+        if (portalEl) portalEl.checked = cur.portal_aktif !== false;
+        if (reqEbEl) reqEbEl.checked = Boolean(cur.wajib_exambrowser);
+        updatePortalAccessStatusBadge(cur.portal_aktif !== false, Boolean(cur.wajib_exambrowser));
+      } catch (e2) { }
+    }
+  } finally {
+    if (portalEl) portalEl.disabled = false;
+    if (reqEbEl) reqEbEl.disabled = false;
+  }
+}
+window.quickTogglePortalAccess = quickTogglePortalAccess;
 
 // Mode PHP + MySQL: ganti kartu "Koneksi Supabase" dengan info server & ganti password admin
 function renderPhpConnectionCard() {
@@ -953,7 +1017,7 @@ function startTokenAutoRotateLoop() {
         const randomize = examSettings && examSettings.acak_soal !== undefined ? examSettings.acak_soal : true;
         const ebPin = (examSettings && examSettings.exambrowser_pin) ? String(examSettings.exambrowser_pin).trim() : null;
         await DB.saveSettings(duration, passing, showScore, state.token, useToken, randomize, jamSelesai, ebPin);
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -1586,7 +1650,7 @@ async function openResetSemuaPesertaModal(source = 'peserta') {
   if (!allPeserta || allPeserta.length === 0) {
     try {
       allPeserta = await DB.getPesertaList();
-    } catch (e) {}
+    } catch (e) { }
   }
 
   const totalCount = (allPeserta || []).length;
@@ -1932,7 +1996,7 @@ async function loadJurusan() {
     const curCheckedJ = Array.from(document.querySelectorAll('.chk-guru-jurusan:checked')).map(el => el.value).join(', ');
     renderGuruJurusanChecklist(curCheckedJ);
     if (!isGuruMode() && typeof DB.syncMasterCatalog === 'function') {
-      DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => {});
+      DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => { });
     }
   } catch (err) {
     console.error("Gagal memuat master jurusan:", err);
@@ -1953,7 +2017,7 @@ function renderJurusanTable() {
   tbody.innerHTML = allJurusan.map((j, idx) => {
     const jName = (j.nama_jurusan || '').toUpperCase().trim();
     const countPeserta = (allPeserta || []).filter(p => (p.jurusan || '').toUpperCase().trim() === jName).length;
-    
+
     // Paket khusus jurusan ini + paket umum yang berlaku untuk semua jurusan
     const khususPaket = (allPaket || []).filter(p => (p.jurusan || '').toUpperCase().trim() === jName).length;
     const umumPaket = (allPaket || []).filter(p => {
@@ -2155,7 +2219,7 @@ async function loadKelas() {
     const curCheckedK = Array.from(document.querySelectorAll('.chk-guru-kelas:checked')).map(el => el.value).join(', ');
     renderGuruKelasChecklist(curCheckedK);
     if (!isGuruMode() && typeof DB.syncMasterCatalog === 'function') {
-      DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => {});
+      DB.syncMasterCatalog(getAllAvailableKelasNames(), getAllAvailableJurusanNames()).catch(() => { });
     }
   } catch (err) {
     console.error("Gagal memuat master kelas:", err);
@@ -2176,7 +2240,7 @@ function renderKelasTable() {
   tbody.innerHTML = allKelas.map((k, idx) => {
     const kName = (k.nama_kelas || '').toUpperCase().trim();
     const countPeserta = (allPeserta || []).filter(p => (p.kelas || '').toUpperCase().trim() === kName).length;
-    
+
     // Hitung paket yang terhubung dengan kelas ini (cocok rombel, cocok tingkat X/XI/XII, atau paket umum semua kelas)
     const matchedPaket = (allPaket || []).filter(p => checkKelasMatch(p.kelas, kName).match);
     const countPaket = matchedPaket.length;
@@ -2566,7 +2630,7 @@ function renderPesertaTable(list, keepPage = false) {
     let statusClass = "bg-secondary";
     if (p.status_ujian === 'Sedang Ujian') statusClass = "bg-warning text-dark";
     if (p.status_ujian === 'Sudah Ujian') statusClass = "bg-success";
-    
+
     const pJurusan = normalizeLabelSpace(p.jurusan, 'Tanpa Jurusan').toUpperCase();
     const pKelas = normalizeLabelSpace(p.kelas, 'Tanpa Kelas').toUpperCase();
     const groupKey = `${pJurusan} || ${pKelas}`;
@@ -2642,17 +2706,17 @@ function filterPesertaList(keepPage = false) {
     const pKlsRaw = normalizeLabelSpace(p.kelas);
 
     const matchesSearch = !q ||
-                          pNama.includes(q) || 
-                          pUser.includes(q) || 
-                          pJurRaw.toLowerCase().includes(q) || 
-                          pKlsRaw.toLowerCase().includes(q);
-    
+      pNama.includes(q) ||
+      pUser.includes(q) ||
+      pJurRaw.toLowerCase().includes(q) ||
+      pKlsRaw.toLowerCase().includes(q);
+
     const pJurusan = pJurRaw.toUpperCase();
     const matchesJurusan = !jurusan || pJurusan === jurusan;
 
     const pKelas = pKlsRaw.toUpperCase();
     const matchesKelas = !kelas || pKelas === kelas;
-    
+
     const matchesSesi = !sesi || String(p.sesi || '').trim() === sesi;
     const matchesStatus = !status || p.status_ujian === status;
 
@@ -2670,10 +2734,10 @@ function openPesertaForm() {
   populateKelasDropdowns();
   document.getElementById('crud-peserta-jurusan').value = "";
   document.getElementById('crud-peserta-kelas').value = "";
-  
+
   document.getElementById('crud-peserta-pass').required = true;
   document.getElementById('crud-peserta-pass-help').classList.add('d-none');
-  
+
   pesertaFormModalInstance.show();
 }
 
@@ -2815,7 +2879,7 @@ async function deleteAllPeserta() {
 
     try {
       await DB.deleteAllPeserta(allPeserta);
-      
+
       Swal.fire('Dihapus!', 'Seluruh data peserta telah berhasil dikosongkan.', 'success');
       await loadPeserta();
       await loadHasil();
@@ -3000,7 +3064,7 @@ async function exportGuruData() {
       try {
         const parsed = JSON.parse(g.penugasan_mapel);
         if (Array.isArray(parsed)) penugasanList = parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     let paketIds = [];
@@ -3010,7 +3074,7 @@ async function exportGuruData() {
       try {
         const parsed = JSON.parse(g.paket_ids);
         if (Array.isArray(parsed)) paketIds = parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     let totalSoalGuru = 0;
@@ -3187,7 +3251,7 @@ function renderGuruTable(list) {
       try {
         const parsed = JSON.parse(g.penugasan_mapel);
         if (Array.isArray(parsed)) penugasanList = parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     let penugasanHtml = '';
@@ -3226,7 +3290,7 @@ function renderGuruTable(list) {
       try {
         const parsed = JSON.parse(g.paket_ids);
         if (Array.isArray(parsed)) rawPaketIds = parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     const validPaketIds = [];
@@ -3638,7 +3702,7 @@ async function deleteGuru(id, name) {
       try {
         const parsed = JSON.parse(g.paket_ids);
         if (Array.isArray(parsed)) guruPaketIds = parsed.map(String).filter(Boolean);
-      } catch (e) {}
+      } catch (e) { }
     }
   }
   guruPaketIds = Array.from(new Set(guruPaketIds));
@@ -3746,7 +3810,7 @@ function openPenugasanGuruModal(id) {
     try {
       const parsed = JSON.parse(g.penugasan_mapel);
       if (Array.isArray(parsed)) list = parsed;
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // Jika penugasan_mapel masih kosong tapi punya mapel_diampu legacy, konversi otomatis
@@ -4141,7 +4205,7 @@ async function savePenugasanGuru() {
     const autoCreatePaket = document.getElementById('chk-auto-create-paket')?.checked;
     let updatedPaketIds = Array.isArray(g.paket_ids) ? [...g.paket_ids] : [];
     if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-      try { updatedPaketIds = JSON.parse(g.paket_ids) || []; } catch (e) {}
+      try { updatedPaketIds = JSON.parse(g.paket_ids) || []; } catch (e) { }
     }
     updatedPaketIds = updatedPaketIds.map(String);
 
@@ -4159,7 +4223,7 @@ async function savePenugasanGuru() {
             allPaketUnfiltered = fetched;
             sourcePakets = fetched;
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       const shortGuruName = String(g.nama_lengkap || g.username || '')
@@ -4327,7 +4391,7 @@ async function savePenugasanGuru() {
           try {
             const qList = await DB.getSoalByPaket(oldId);
             soalCount = Array.isArray(qList) ? qList.length : 0;
-          } catch (e) {}
+          } catch (e) { }
         }
         if (soalCount === 0) {
           try {
@@ -4405,7 +4469,7 @@ async function quickDeleteGuruPaket(guruId, paketId, paketName) {
       let curIds = [];
       if (Array.isArray(g.paket_ids)) curIds = g.paket_ids.map(String);
       else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-        try { curIds = (JSON.parse(g.paket_ids) || []).map(String); } catch (e) {}
+        try { curIds = (JSON.parse(g.paket_ids) || []).map(String); } catch (e) { }
       }
       const nextIds = curIds.filter(id => id !== String(paketId));
       await DB.saveGuru(g.id, {
@@ -4496,14 +4560,14 @@ async function cleanupOrphanAndDuplicatePakets() {
       let pids = [];
       if (Array.isArray(g.paket_ids)) pids = g.paket_ids.map(String).filter(Boolean);
       else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-        try { const dec = JSON.parse(g.paket_ids); if (Array.isArray(dec)) pids = dec.map(String).filter(Boolean); } catch (e) {}
+        try { const dec = JSON.parse(g.paket_ids); if (Array.isArray(dec)) pids = dec.map(String).filter(Boolean); } catch (e) { }
       }
       pids = Array.from(new Set(pids)).filter(pid => paketMap.has(pid));
 
       let pList = [];
       if (Array.isArray(g.penugasan_mapel)) pList = g.penugasan_mapel;
       else if (typeof g.penugasan_mapel === 'string' && g.penugasan_mapel.trim()) {
-        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) {}
+        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) { }
       }
 
       // Lengkapi jurusan yang terlupa pada setiap baris penugasan guru
@@ -4745,7 +4809,7 @@ async function cleanupOrphanAndDuplicatePakets() {
         try {
           const qCheck = await DB.getSoalByPaket(pidStr);
           sc = Array.isArray(qCheck) ? qCheck.length : 0;
-        } catch (e) {}
+        } catch (e) { }
       }
       if (sc > 0) continue; // Pengaman ekstra: jangan pernah hapus jika ternyata ada soalnya
       try {
@@ -4921,7 +4985,7 @@ function detectMapelKelasConflicts(currentGuruId, rowsToCheck, guruList, paketLi
       let pList = [];
       if (Array.isArray(other.penugasan_mapel)) pList = other.penugasan_mapel;
       else if (typeof other.penugasan_mapel === 'string' && other.penugasan_mapel.trim()) {
-        try { const dec = JSON.parse(other.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) {}
+        try { const dec = JSON.parse(other.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) { }
       }
       pList.forEach(pe => {
         if (pe && pe.mapel) otherEntries.push({ mapel: pe.mapel, kelas: pe.tingkat || '', jurusan: pe.jurusan || '' });
@@ -4930,7 +4994,7 @@ function detectMapelKelasConflicts(currentGuruId, rowsToCheck, guruList, paketLi
       let pids = [];
       if (Array.isArray(other.paket_ids)) pids = other.paket_ids;
       else if (typeof other.paket_ids === 'string' && other.paket_ids.trim()) {
-        try { const dec = JSON.parse(other.paket_ids); if (Array.isArray(dec)) pids = dec; } catch (e) {}
+        try { const dec = JSON.parse(other.paket_ids); if (Array.isArray(dec)) pids = dec; } catch (e) { }
       }
       pids.forEach(pid => {
         const pk = pkMap.get(String(pid));
@@ -5050,7 +5114,7 @@ function findAllGuruAssignmentConflicts(guruList, paketList) {
     let pList = [];
     if (Array.isArray(g.penugasan_mapel)) pList = g.penugasan_mapel;
     else if (typeof g.penugasan_mapel === 'string' && g.penugasan_mapel.trim()) {
-      try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) {}
+      try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) { }
     }
     pList.forEach(pe => {
       if (pe && pe.mapel) entries.push({ mapel: pe.mapel, kelas: pe.tingkat || '', jurusan: pe.jurusan || '' });
@@ -5059,7 +5123,7 @@ function findAllGuruAssignmentConflicts(guruList, paketList) {
     let pids = [];
     if (Array.isArray(g.paket_ids)) pids = g.paket_ids;
     else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-      try { const dec = JSON.parse(g.paket_ids); if (Array.isArray(dec)) pids = dec; } catch (e) {}
+      try { const dec = JSON.parse(g.paket_ids); if (Array.isArray(dec)) pids = dec; } catch (e) { }
     }
     pids.forEach(pid => {
       const pk = pkMap.get(String(pid));
@@ -5253,7 +5317,7 @@ function getSavedCetakBrandingSync() {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') return parsed;
     }
-  } catch (e) {}
+  } catch (e) { }
   return null;
 }
 
@@ -5387,7 +5451,7 @@ async function handleCetakLogoUpload(side, inputEl) {
     if (typeof DB.saveCardBranding === 'function') {
       await DB.saveCardBranding(nextBranding);
     } else {
-      try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(nextBranding)); } catch (e) {}
+      try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(nextBranding)); } catch (e) { }
     }
   } catch (err) {
     Swal.fire('Gagal Memuat Logo', err.message || 'Terjadi kesalahan saat memproses gambar logo.', 'error');
@@ -5404,7 +5468,7 @@ async function resetCetakLogo(side) {
   if (typeof DB.saveCardBranding === 'function') {
     await DB.saveCardBranding(nextBranding);
   } else {
-    try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(nextBranding)); } catch (e) {}
+    try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(nextBranding)); } catch (e) { }
   }
 }
 
@@ -5413,7 +5477,7 @@ async function saveCetakBrandingManual() {
   if (typeof DB.saveCardBranding === 'function') {
     await DB.saveCardBranding(nextBranding);
   } else {
-    try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(nextBranding)); } catch (e) {}
+    try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(nextBranding)); } catch (e) { }
   }
   Swal.fire({
     toast: true,
@@ -5436,7 +5500,7 @@ async function openCetakKartuModal() {
   if (typeof DB.getCardBranding === 'function') {
     DB.getCardBranding().then(cloudBrand => {
       if (cloudBrand) applyBrandingObjToModalInputs(cloudBrand);
-    }).catch(() => {});
+    }).catch(() => { });
   }
 
   if (!allPeserta || allPeserta.length === 0) {
@@ -5572,9 +5636,9 @@ function prosesCetakKartu(mode = 'direct') {
 
   const branding = collectCurrentBrandingFromModal();
   if (typeof DB.saveCardBranding === 'function') {
-    DB.saveCardBranding(branding).catch(() => {});
+    DB.saveCardBranding(branding).catch(() => { });
   } else {
-    try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(branding)); } catch (e) {}
+    try { localStorage.setItem(CETAK_BRANDING_STORAGE_KEY, JSON.stringify(branding)); } catch (e) { }
   }
 
   const opt = {
@@ -5599,7 +5663,7 @@ async function cetakKartuSiswa(pesertaId, mode = 'direct') {
 
   let savedBrand = getSavedCetakBrandingSync();
   if (!savedBrand && typeof DB.getCardBranding === 'function') {
-    try { savedBrand = await DB.getCardBranding(); } catch (e) {}
+    try { savedBrand = await DB.getCardBranding(); } catch (e) { }
   }
 
   const todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -6017,31 +6081,31 @@ function generatePrintCardsHtml(students, opt) {
       </div>
 
       ${pGroup.students.map(p => {
-        let printPass = '';
-        if (opt.passwordMode === 'same_as_username') {
-          printPass = p.username;
-        } else if (opt.passwordMode === 'custom') {
-          printPass = opt.customPass || '123456';
-        } else {
-          // auto: utamakan password_plain/password, jika tidak ada gunakan customPass atau username
-          printPass = p.password || p.password_plain || opt.customPass || p.username;
-        }
+    let printPass = '';
+    if (opt.passwordMode === 'same_as_username') {
+      printPass = p.username;
+    } else if (opt.passwordMode === 'custom') {
+      printPass = opt.customPass || '123456';
+    } else {
+      // auto: utamakan password_plain/password, jika tidak ada gunakan customPass atau username
+      printPass = p.password || p.password_plain || opt.customPass || p.username;
+    }
 
-        const leftLogoHtml = opt.logoKiri
-          ? `<img class="kop-logo" src="${escapeAttr(opt.logoKiri)}" alt="Logo">`
-          : `<svg class="kop-logo" viewBox="0 0 100 100" fill="none">
+    const leftLogoHtml = opt.logoKiri
+      ? `<img class="kop-logo" src="${escapeAttr(opt.logoKiri)}" alt="Logo">`
+      : `<svg class="kop-logo" viewBox="0 0 100 100" fill="none">
               <circle cx="50" cy="50" r="45" fill="#0d6efd" stroke="#ffffff" stroke-width="4" />
               <path d="M50 20 L25 40 L35 40 L35 75 L65 75 L65 40 L75 40 Z" fill="#ffffff" />
               <circle cx="50" cy="50" r="8" fill="#ffc107" />
             </svg>`;
-        const rightLogoHtml = opt.logoKanan
-          ? `<img class="kop-logo" src="${escapeAttr(opt.logoKanan)}" alt="Logo Kanan">`
-          : `<div class="kop-logo-spacer"></div>`;
-        const headerAtasClean = opt.headerAtas !== undefined
-          ? String(opt.headerAtas).trim()
-          : 'PEMERINTAH PROVINSI SUMATERA SELATAN • DINAS PENDIDIKAN';
+    const rightLogoHtml = opt.logoKanan
+      ? `<img class="kop-logo" src="${escapeAttr(opt.logoKanan)}" alt="Logo Kanan">`
+      : `<div class="kop-logo-spacer"></div>`;
+    const headerAtasClean = opt.headerAtas !== undefined
+      ? String(opt.headerAtas).trim()
+      : 'PEMERINTAH PROVINSI SUMATERA SELATAN • DINAS PENDIDIKAN';
 
-        return `
+    return `
         <div class="kartu-card">
           <!-- Kop Kartu -->
           <div class="kop-sekolah">
@@ -6099,7 +6163,7 @@ function generatePrintCardsHtml(students, opt) {
           <div class="cut-guide">✂️ 8,56 &times; 5,4 cm</div>
         </div>
       `;
-      }).join('')}
+  }).join('')}
       ${pGroup.students.length < 10 ? Array(10 - pGroup.students.length).fill('<div style="border: 1px dashed #e2e8f0; border-radius: 4px; height: 54mm;"></div>').join('') : ''}
     </div>
   `).join('')}
@@ -6216,7 +6280,7 @@ async function loadPaket() {
     if (allHasil && allHasil.length > 0) {
       filterHasilList(true);
     }
-    
+
     if (allPaket.length > 0 && !activePaketId) {
       selectPaket(allPaket[0].id);
     } else if (activePaketId) {
@@ -6446,7 +6510,7 @@ function renderPaketList(list) {
     let pids = [];
     if (Array.isArray(g.paket_ids)) pids = g.paket_ids;
     else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-      try { pids = JSON.parse(g.paket_ids) || []; } catch (e) {}
+      try { pids = JSON.parse(g.paket_ids) || []; } catch (e) { }
     }
 
     pids.forEach(pid => {
@@ -6475,7 +6539,7 @@ function renderPaketList(list) {
       let pList = [];
       if (Array.isArray(g.penugasan_mapel)) pList = g.penugasan_mapel;
       else if (typeof g.penugasan_mapel === 'string' && g.penugasan_mapel.trim()) {
-        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) {}
+        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) { }
       }
 
       // 2a. Evaluasi dari penugasan_mapel
@@ -6570,7 +6634,7 @@ function renderPaketList(list) {
       let pList = [];
       if (Array.isArray(g.penugasan_mapel)) pList = g.penugasan_mapel;
       else if (typeof g.penugasan_mapel === 'string' && g.penugasan_mapel.trim()) {
-        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) {}
+        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) { }
       }
       const penugasanMapelNames = pList.map(p => p.mapel).filter(Boolean);
       const fallbackMapel = penugasanMapelNames.length > 0 ? penugasanMapelNames.join(', ') : String(g.mapel_diampu || '').trim();
@@ -6649,9 +6713,9 @@ function renderPaketList(list) {
       ? `
         <div class="p-2 pt-1 bg-light bg-opacity-50 border-top">
           ${grp.pakets.length > 0
-            ? grp.pakets.map(p => renderSinglePaketItemHtml(p, true)).join('')
-            : `<div class="text-muted small fst-italic py-2 px-2">Guru ini belum memiliki paket soal.</div>`
-          }
+        ? grp.pakets.map(p => renderSinglePaketItemHtml(p, true)).join('')
+        : `<div class="text-muted small fst-italic py-2 px-2">Guru ini belum memiliki paket soal.</div>`
+      }
         </div>
       `
       : '';
@@ -6920,7 +6984,7 @@ function openPaketForm() {
 function editPaket() {
   if (!activePaketId) return;
   const p = allPaket.find(item => String(item.id) === String(activePaketId)) ||
-            (allPaketUnfiltered || []).find(item => String(item.id) === String(activePaketId));
+    (allPaketUnfiltered || []).find(item => String(item.id) === String(activePaketId));
   if (!p) return;
 
   const searchKEl = document.getElementById('search-checklist-paket-kelas');
@@ -6944,12 +7008,12 @@ function editPaket() {
     if (selGuru) {
       selGuru.innerHTML = '<option value="">-- Tanpa Penugasan Khusus (Otomatis Sesuai Mapel) --</option>' +
         (allGuru || []).map(g => `<option value="${escapeAttr(g.id)}">${escapeHtml(g.nama_lengkap || g.username)} (${escapeHtml(g.username)})</option>`).join('');
-      
+
       let assignedGuru = (allGuru || []).find(g => {
         let pids = [];
         if (Array.isArray(g.paket_ids)) pids = g.paket_ids;
         else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-          try { pids = JSON.parse(g.paket_ids); } catch(e){}
+          try { pids = JSON.parse(g.paket_ids); } catch (e) { }
         }
         return Array.isArray(pids) && pids.map(String).includes(String(p.id));
       });
@@ -6967,7 +7031,7 @@ function editPaket() {
   document.getElementById('paket-id').value = p.id;
   document.getElementById('crud-paket-nama').value = getCleanPaketName(p.nama_paket, p.kelas, p.jurusan);
   detectPaketAgamaHint(p.nama_paket);
-  
+
   const toLocalInput = (iso) => {
     const d = new Date(iso);
     if (isNaN(d)) return "";
@@ -7100,7 +7164,7 @@ async function handlePaketCrudSubmit(e) {
     if (savedPaketId && targetGuruIdCheck) {
       let guruListSource = (allGuru && allGuru.length > 0) ? allGuru : [];
       if (guruListSource.length === 0) {
-        try { guruListSource = await DB.getGuruList() || []; allGuru = guruListSource; } catch (e) {}
+        try { guruListSource = await DB.getGuruList() || []; allGuru = guruListSource; } catch (e) { }
       }
       const ownerGuru = guruListSource.find(g => String(g.id) === String(targetGuruIdCheck));
       if (ownerGuru) {
@@ -7112,7 +7176,7 @@ async function handlePaketCrudSubmit(e) {
         let pids = [];
         if (Array.isArray(ownerGuru.paket_ids)) pids = [...ownerGuru.paket_ids];
         else if (typeof ownerGuru.paket_ids === 'string' && ownerGuru.paket_ids.trim()) {
-          try { pids = JSON.parse(ownerGuru.paket_ids) || []; } catch (e) {}
+          try { pids = JSON.parse(ownerGuru.paket_ids) || []; } catch (e) { }
         }
         pids = Array.from(new Set(pids.map(String))).filter(pid => pid && !otherOwnedSet.has(pid));
 
@@ -7131,7 +7195,7 @@ async function handlePaketCrudSubmit(e) {
         let pList = [];
         if (Array.isArray(ownerGuru.penugasan_mapel)) pList = ownerGuru.penugasan_mapel.map(x => ({ ...x }));
         else if (typeof ownerGuru.penugasan_mapel === 'string' && ownerGuru.penugasan_mapel.trim()) {
-          try { const dec = JSON.parse(ownerGuru.penugasan_mapel); if (Array.isArray(dec)) pList = dec.map(x => ({ ...x })); } catch (e) {}
+          try { const dec = JSON.parse(ownerGuru.penugasan_mapel); if (Array.isArray(dec)) pList = dec.map(x => ({ ...x })); } catch (e) { }
         }
 
         const editedFam = normalizeMapelFamily(baseMapelCheck);
@@ -7188,7 +7252,7 @@ async function handlePaketCrudSubmit(e) {
 
         if (isGuruMode() && String(currentAdminUser?.id) === String(ownerGuru.id)) {
           currentAdminUser = { ...currentAdminUser, ...nextGuruPayload };
-          try { sessionStorage.setItem('CBT_GURU_SESSION', JSON.stringify(currentAdminUser)); } catch (e) {}
+          try { sessionStorage.setItem('CBT_GURU_SESSION', JSON.stringify(currentAdminUser)); } catch (e) { }
           applyGuruRoleUI();
         }
       }
@@ -7201,7 +7265,7 @@ async function handlePaketCrudSubmit(e) {
         let pids = [];
         if (Array.isArray(g.paket_ids)) pids = [...g.paket_ids];
         else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-          try { pids = JSON.parse(g.paket_ids) || []; } catch (e) {}
+          try { pids = JSON.parse(g.paket_ids) || []; } catch (e) { }
         }
         pids = pids.map(String);
         if (pids.includes(savedPaketId)) {
@@ -7222,9 +7286,9 @@ async function handlePaketCrudSubmit(e) {
 
     Swal.fire('Berhasil', 'Paket soal & penugasan kelas berhasil diperbarui dan disinkronkan.', 'success');
     paketFormModalInstance.hide();
-    
+
     if (!id && res && res.id) activePaketId = res.id;
-    
+
     await loadPaket();
     await refreshJurusanDanKelas();
     if (!isGuruMode()) {
@@ -7279,7 +7343,7 @@ async function deletePaket() {
             currentAdminUser.paket_ids = nextIds;
             try {
               sessionStorage.setItem('CBT_GURU_SESSION', JSON.stringify(currentAdminUser));
-            } catch (e) {}
+            } catch (e) { }
             await DB.saveGuru(currentAdminUser.id, {
               username: currentAdminUser.username,
               nama_lengkap: currentAdminUser.nama_lengkap,
@@ -7321,7 +7385,7 @@ async function selectPaket(id) {
 
   document.getElementById('paket-detail-container').classList.remove('d-none');
   document.getElementById('paket-empty-state').classList.add('d-none');
-  
+
   const cleanTitle = getCleanPaketName(p.nama_paket, p.kelas, p.jurusan);
   const jBadge = formatJurusanBadge(p.jurusan);
   const kBadge = formatKelasBadge(p.kelas);
@@ -7333,7 +7397,7 @@ async function selectPaket(id) {
       let pids = [];
       if (Array.isArray(g.paket_ids)) pids = g.paket_ids;
       else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-        try { pids = JSON.parse(g.paket_ids); } catch(e){}
+        try { pids = JSON.parse(g.paket_ids); } catch (e) { }
       }
       return Array.isArray(pids) && pids.map(String).includes(String(p.id));
     });
@@ -7358,7 +7422,7 @@ async function selectPaket(id) {
       btnDelete.classList.add('d-none');
     }
   }
-  
+
   let jadwalStr = 'Jadwal belum diatur (Peserta tidak bisa mengakses)';
   if (p.jadwal_mulai && p.jadwal_selesai) {
     jadwalStr = `${new Date(p.jadwal_mulai).toLocaleString()} s/d ${new Date(p.jadwal_selesai).toLocaleString()}`;
@@ -7630,7 +7694,7 @@ function initSoalMathInputs() {
           const afterCursor = el.value.slice(pos);
           el.value = replacedBefore + afterCursor;
           const newPos = replacedBefore.length;
-          try { el.setSelectionRange(newPos, newPos); } catch (e) {}
+          try { el.setSelectionRange(newPos, newPos); } catch (e) { }
         }
       }
     });
@@ -7674,7 +7738,7 @@ function insertMathSymbol(symbol) {
   const nextCursor = start + symbol.length;
   try {
     target.setSelectionRange(nextCursor, nextCursor);
-  } catch (e) {}
+  } catch (e) { }
 }
 
 function convertAllSoalFormExponents() {
@@ -7899,9 +7963,9 @@ function handleImageUpload(e) {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = function(event) {
+  reader.onload = function (event) {
     const img = new Image();
-    img.onload = function() {
+    img.onload = function () {
       // Compress using canvas
       const canvas = document.createElement('canvas');
       const MAX_WIDTH = 600;
@@ -7977,7 +8041,7 @@ function editSoal(id) {
   document.getElementById('crud-soal-opsid').value = formatMathExponents(s.opsi_d || "");
   const elOpsiE = document.getElementById('crud-soal-opsie');
   if (elOpsiE) elOpsiE.value = formatMathExponents(s.opsi_e || "");
-  
+
   if (s.gambar) {
     document.getElementById('crud-soal-gambar-preview').src = s.gambar;
     document.getElementById('crud-soal-gambar-preview').classList.remove('d-none');
@@ -7987,10 +8051,10 @@ function editSoal(id) {
     document.getElementById('crud-soal-gambar-preview').classList.add('d-none');
     document.getElementById('crud-soal-gambar-base64').value = "";
   }
-  
+
   // reset input file
   document.getElementById('crud-soal-gambar').value = "";
-  
+
   const select = document.getElementById('crud-soal-jawaban');
   select.innerHTML = `
     <option value="">Pilih opsi benar...</option>
@@ -8005,7 +8069,7 @@ function editSoal(id) {
       <option value="E">Opsi E</option>
     `;
   }
-  
+
   select.value = s.jawaban_benar;
   soalFormModalInstance.show();
 }
@@ -8137,7 +8201,7 @@ function getPaketOwnerNameMap() {
     let pids = [];
     if (Array.isArray(g.paket_ids)) pids = g.paket_ids;
     else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-      try { const p = JSON.parse(g.paket_ids); if (Array.isArray(p)) pids = p; } catch (e) {}
+      try { const p = JSON.parse(g.paket_ids); if (Array.isArray(p)) pids = p; } catch (e) { }
     }
     pids.forEach(pid => {
       if (pid && !map.has(String(pid))) map.set(String(pid), gName);
@@ -8164,7 +8228,7 @@ function getPaketOwnerNameMap() {
       let pList = [];
       if (Array.isArray(g.penugasan_mapel)) pList = g.penugasan_mapel;
       else if (typeof g.penugasan_mapel === 'string' && g.penugasan_mapel.trim()) {
-        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) {}
+        try { const dec = JSON.parse(g.penugasan_mapel); if (Array.isArray(dec)) pList = dec; } catch (e) { }
       }
 
       for (const item of pList) {
@@ -8400,7 +8464,7 @@ async function exportAllBankSoalExcel() {
 
   // Pastikan daftar guru termuat (mode Admin) untuk melengkapi kolom Guru Pengampu
   if (!isGuruMode() && (!allGuru || allGuru.length === 0)) {
-    try { allGuru = await DB.getGuruList() || []; } catch (e) {}
+    try { allGuru = await DB.getGuruList() || []; } catch (e) { }
   }
 
   Swal.fire({
@@ -8639,7 +8703,7 @@ function populateHasilFilterDropdowns() {
       mapelMap.set(fMapelVal.toUpperCase(), fMapelVal);
     }
     const sortedMapels = Array.from(mapelMap.values()).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    fMapel.innerHTML = '<option value="">📚 Semua Mata Pelajaran</option>' + 
+    fMapel.innerHTML = '<option value="">📚 Semua Mata Pelajaran</option>' +
       sortedMapels.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
     if (fMapelVal) {
       const matchOpt = sortedMapels.find(m => m.toUpperCase() === fMapelVal.toUpperCase());
@@ -8652,7 +8716,7 @@ function populateHasilFilterDropdowns() {
     const fJurusanVal = normalizeLabelSpace(fJurusan.value).toUpperCase();
     if (fJurusanVal) jurusanSet.add(fJurusanVal);
     const sortedJur = Array.from(jurusanSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    fJurusan.innerHTML = '<option value="">Semua Jurusan</option>' + 
+    fJurusan.innerHTML = '<option value="">Semua Jurusan</option>' +
       sortedJur.map(j => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join('');
     fJurusan.value = fJurusanVal;
   }
@@ -8662,7 +8726,7 @@ function populateHasilFilterDropdowns() {
     const fKelasVal = normalizeLabelSpace(fKelas.value).toUpperCase();
     if (fKelasVal) kelasSet.add(fKelasVal);
     const sortedKls = Array.from(kelasSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    fKelas.innerHTML = '<option value="">Semua Kelas</option>' + 
+    fKelas.innerHTML = '<option value="">Semua Kelas</option>' +
       sortedKls.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
     fKelas.value = fKelasVal;
   }
@@ -8736,12 +8800,12 @@ function renderHasilTable(list, keepPage = false) {
     const jB = normalizeLabelSpace(pB.jurusan, 'Tanpa Jurusan').toUpperCase();
     const jCmp = jA.localeCompare(jB, undefined, { numeric: true });
     if (jCmp !== 0) return jCmp;
-    
+
     const kA = normalizeLabelSpace(pA.kelas, 'Tanpa Kelas').toUpperCase();
     const kB = normalizeLabelSpace(pB.kelas, 'Tanpa Kelas').toUpperCase();
     const kCmp = kA.localeCompare(kB, undefined, { numeric: true });
     if (kCmp !== 0) return kCmp;
-    
+
     const nDiff = (parseFloat(b.nilai) || 0) - (parseFloat(a.nilai) || 0);
     if (nDiff !== 0) return nDiff;
     return normalizeLabelSpace(pA.nama_lengkap).localeCompare(normalizeLabelSpace(pB.nama_lengkap), undefined, { numeric: true });
@@ -8835,15 +8899,15 @@ function getFilteredHasilList() {
   return (allHasil || []).filter(h => {
     const p = h.peserta || { username: '', nama_lengkap: '', jurusan: '', kelas: '' };
     const matchesSearch = !q ||
-                          (p.nama_lengkap || '').toLowerCase().includes(q) || 
-                          (p.username || '').toLowerCase().includes(q);
-                          
+      (p.nama_lengkap || '').toLowerCase().includes(q) ||
+      (p.username || '').toLowerCase().includes(q);
+
     const hMapel = normalizeLabelSpace(h.nama_mapel).toLowerCase();
     const matchesMapel = !mapel || hMapel === mapel;
 
     const pJurusan = normalizeLabelSpace(p.jurusan).toUpperCase();
     const matchesJurusan = !jurusan || pJurusan === jurusan;
-    
+
     const pKelas = normalizeLabelSpace(p.kelas).toUpperCase();
     const matchesKelas = !kelas || pKelas === kelas;
 
@@ -9075,7 +9139,7 @@ async function handleExcelUpload(input) {
   if (input.files.length === 0) return;
 
   const file = input.files[0];
-  
+
   Swal.fire({
     title: 'Membaca Excel...',
     allowOutsideClick: false,
@@ -9093,7 +9157,7 @@ async function handleExcelUpload(input) {
       importedDataCache = await ExcelHelpers.parseSoalExcel(file);
       renderImportPreviewSoal(importedDataCache);
     }
-    
+
     document.getElementById('excel-preview-count').innerText = importedDataCache.length;
     document.getElementById('excel-preview-area').classList.remove('d-none');
     document.getElementById('btn-save-import').disabled = false;
@@ -9107,7 +9171,7 @@ async function handleExcelUpload(input) {
 
 function renderImportPreviewPeserta(data) {
   const table = document.getElementById('excel-preview-table');
-  
+
   let html = `
     <thead>
       <tr>
@@ -9195,7 +9259,7 @@ function renderImportPreviewGuru(data) {
 
 function renderImportPreviewSoal(data) {
   const table = document.getElementById('excel-preview-table');
-  
+
   let html = `
     <thead>
       <tr>
@@ -9346,7 +9410,7 @@ async function saveImportedData() {
         Swal.fire('Pilih Paket', 'Silakan pilih atau buat paket soal terlebih dahulu sebelum import.', 'warning');
         return;
       }
-      
+
       const payloadSoal = importedDataCache.map(s => ({
         ...s,
         paket_soal_id: activePaketId
@@ -9481,29 +9545,29 @@ function handleWordFile(file) {
   });
 
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = function (e) {
     const arrayBuffer = e.target.result;
     // Gunakan convertToHtml terlebih dahulu agar format Superscript (pangkat 2²) & Subscript (H₂O) asli dari Microsoft Word tidak hilang
     const extractPromise = (typeof mammoth.convertToHtml === 'function')
-      ? mammoth.convertToHtml({ arrayBuffer: arrayBuffer }).then(function(htmlRes) {
-          let html = htmlRes.value || '';
-          if (!html) return mammoth.extractRawText({ arrayBuffer: arrayBuffer });
-          // Ubah <sup>...</sup> dan <sub>...</sub> menjadi karakter pangkat/subskrip Unicode
-          html = formatMathExponents(html);
-          html = html
-            .replace(/<br\s*\/?>/gi, '\n')
-            .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n');
-          const tmp = document.createElement('div');
-          tmp.innerHTML = html;
-          const text = (tmp.textContent || tmp.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
-          return { value: text };
-        }).catch(function() {
-          return mammoth.extractRawText({ arrayBuffer: arrayBuffer });
-        })
+      ? mammoth.convertToHtml({ arrayBuffer: arrayBuffer }).then(function (htmlRes) {
+        let html = htmlRes.value || '';
+        if (!html) return mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+        // Ubah <sup>...</sup> dan <sub>...</sub> menjadi karakter pangkat/subskrip Unicode
+        html = formatMathExponents(html);
+        html = html
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n');
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        const text = (tmp.textContent || tmp.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+        return { value: text };
+      }).catch(function () {
+        return mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+      })
       : mammoth.extractRawText({ arrayBuffer: arrayBuffer });
 
     extractPromise
-      .then(function(result) {
+      .then(function (result) {
         Swal.close();
         const extractedText = formatMathExponents((result.value || '').trim());
         if (!extractedText) {
@@ -9524,12 +9588,12 @@ function handleWordFile(file) {
         // Jalankan parsing otomatis
         triggerParseWordText();
       })
-      .catch(function(err) {
+      .catch(function (err) {
         console.error(err);
         Swal.fire('Gagal Membaca File', 'Terjadi kesalahan saat mengekstrak teks: ' + (err.message || err), 'error');
       });
   };
-  reader.onerror = function() {
+  reader.onerror = function () {
     Swal.fire('Gagal Membaca File', 'Gagal membaca berkas dari perangkat Anda.', 'error');
   };
   reader.readAsArrayBuffer(file);
@@ -9667,7 +9731,7 @@ function parseWordQuestions(rawText) {
 
   const rawLines = cleanText.split('\n');
   const lines = [];
-  
+
   // Pra-proses: pisahkan opsi yang ditulis horizontal dalam satu baris (cth: A. text   B. text)
   for (let l of rawLines) {
     const trimmed = l.trim();
@@ -10034,7 +10098,7 @@ async function saveWordImportedData() {
   }
 
   // Cek apakah ada soal yang belum memiliki kunci
-  const missingKeysCount = wordImportedDataCache.filter(q => !q.jawaban_benar || !['A','B','C','D','E'].includes(q.jawaban_benar.toUpperCase())).length;
+  const missingKeysCount = wordImportedDataCache.filter(q => !q.jawaban_benar || !['A', 'B', 'C', 'D', 'E'].includes(q.jawaban_benar.toUpperCase())).length;
   if (missingKeysCount > 0) {
     const confirmAsk = await Swal.fire({
       icon: 'warning',
@@ -10069,7 +10133,7 @@ async function saveWordImportedData() {
       opsi_c: s.opsi_c || '',
       opsi_d: s.opsi_d || '',
       opsi_e: s.opsi_e || '',
-      jawaban_benar: (s.jawaban_benar && ['A','B','C','D','E'].includes(s.jawaban_benar.toUpperCase())) ? s.jawaban_benar.toUpperCase() : 'A',
+      jawaban_benar: (s.jawaban_benar && ['A', 'B', 'C', 'D', 'E'].includes(s.jawaban_benar.toUpperCase())) ? s.jawaban_benar.toUpperCase() : 'A',
       bobot: s.bobot || 1
     }));
 
@@ -10168,26 +10232,26 @@ async function backupDatabaseData() {
   try {
     const backupObj = typeof DB.collectFullBackupData === 'function'
       ? await DB.collectFullBackupData({ includeHasil, includeAnswers }, (pct, msg) => {
-          const msgEl = document.getElementById('bkp-progress-msg');
-          const barEl = document.getElementById('bkp-progress-bar');
-          if (msgEl) msgEl.innerText = msg;
-          if (barEl) barEl.style.width = `${pct}%`;
-        })
+        const msgEl = document.getElementById('bkp-progress-msg');
+        const barEl = document.getElementById('bkp-progress-bar');
+        if (msgEl) msgEl.innerText = msg;
+        if (barEl) barEl.style.width = `${pct}%`;
+      })
       : {
-          version: '2.0',
-          timestamp: new Date().toISOString(),
-          school: 'SMK Negeri 1 Lempuing',
-          data: {
-            peserta: (await DB.getPesertaList()) || [],
-            paket_soal: (await DB.getPaketList()) || [],
-            jurusan: allJurusan || [],
-            kelas: (await DB.getKelasList()) || [],
-            guru: (await DB.getGuruList()) || [],
-            soal: (await DB.getSoalList()) || [],
-            hasil_ujian: includeHasil ? ((await DB.getHasilList()) || []) : [],
-            pengaturan_ujian: (await DB.getSettings()) ? [await DB.getSettings()] : []
-          }
-        };
+        version: '2.0',
+        timestamp: new Date().toISOString(),
+        school: 'SMK Negeri 1 Lempuing',
+        data: {
+          peserta: (await DB.getPesertaList()) || [],
+          paket_soal: (await DB.getPaketList()) || [],
+          jurusan: allJurusan || [],
+          kelas: (await DB.getKelasList()) || [],
+          guru: (await DB.getGuruList()) || [],
+          soal: (await DB.getSoalList()) || [],
+          hasil_ujian: includeHasil ? ((await DB.getHasilList()) || []) : [],
+          pengaturan_ujian: (await DB.getSettings()) ? [await DB.getSettings()] : []
+        }
+      };
 
     // Gunakan Blob agar ukuran cadangan besar (ratusan siswa & gambar soal) tidak gagal di browser
     const jsonString = JSON.stringify(backupObj, null, 2);
@@ -10538,7 +10602,7 @@ async function handleGenerateSoalAI() {
   let defaultSystemKey = '';
   try {
     defaultSystemKey = atob("QVEuQWI4Uk42TFNHVEp2WEl0UDFEVmVIM2ZsRGFwZWNKSE9qRnBKaEJvQkJ2RFBwQ2hNMkE=");
-  } catch (e) {}
+  } catch (e) { }
 
   const apiKey = customKey || savedKey || defaultSystemKey;
   const customModel = document.getElementById('ai-model-select')?.value || 'gemini-3.1-flash-lite';
@@ -10945,14 +11009,14 @@ function getKesiapanCustomTargetsMap() {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') return parsed;
     }
-  } catch (e) {}
+  } catch (e) { }
   return { X: [], XI: [], XII: [] };
 }
 
 function saveKesiapanCustomTargetsMap(mapObj) {
   try {
     localStorage.setItem(KESIAPAN_CUSTOM_TARGETS_KEY, JSON.stringify(mapObj));
-  } catch (e) {}
+  } catch (e) { }
 }
 
 function getKesiapanCustomTargets(tingkat) {
@@ -11159,7 +11223,7 @@ function parseGuruPenugasanSafe(g) {
     try {
       const dec = JSON.parse(g.penugasan_mapel);
       if (Array.isArray(dec)) return dec.filter(x => x && String(x.mapel || '').trim());
-    } catch (e) {}
+    } catch (e) { }
   }
   return [];
 }
@@ -11180,7 +11244,7 @@ function buildKesiapanGuruAnalysis() {
     let pids = [];
     if (Array.isArray(g.paket_ids)) pids = g.paket_ids;
     else if (typeof g.paket_ids === 'string' && g.paket_ids.trim()) {
-      try { const p = JSON.parse(g.paket_ids); if (Array.isArray(p)) pids = p; } catch (e) {}
+      try { const p = JSON.parse(g.paket_ids); if (Array.isArray(p)) pids = p; } catch (e) { }
     }
     pids.forEach(pid => {
       const pk = paketById.get(String(pid));
@@ -11655,7 +11719,7 @@ function updateKesiapanSidebarBadge() {
     } else {
       navBadge.classList.add('d-none');
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 async function loadKesiapanMonitoring(forceRefresh = false) {
@@ -12080,13 +12144,13 @@ function renderKesiapanKelasMatrix() {
       <th class="sticky-col px-3 py-2" style="min-width: 150px;">Kelas / Rombel</th>
       <th class="text-center px-2 py-2" style="min-width: 85px;">Siap</th>
       ${visibleCols.map(col => {
-        const typeBadge = col.isOptional
-          ? `<span class="badge bg-light text-muted border d-block mt-1" style="font-size: 0.6rem;">Agama Opsional</span>`
-          : (col.isCommon
-            ? `<span class="badge bg-primary-subtle text-primary d-block mt-1" style="font-size: 0.6rem;">Umum${col.isCustom ? ' • Wajib' : ''}</span>`
-            : `<span class="badge bg-info-subtle text-dark d-block mt-1" style="font-size: 0.6rem;">Kejuruan (${escapeHtml(Array.from(col.applicableJurNorms).join(', ').toUpperCase())})</span>`);
-        return `<th class="text-center px-2 py-2" style="min-width: 118px; font-size: 0.76rem; line-height: 1.25;">${escapeHtml(col.label)}${typeBadge}</th>`;
-      }).join('')}
+    const typeBadge = col.isOptional
+      ? `<span class="badge bg-light text-muted border d-block mt-1" style="font-size: 0.6rem;">Agama Opsional</span>`
+      : (col.isCommon
+        ? `<span class="badge bg-primary-subtle text-primary d-block mt-1" style="font-size: 0.6rem;">Umum${col.isCustom ? ' • Wajib' : ''}</span>`
+        : `<span class="badge bg-info-subtle text-dark d-block mt-1" style="font-size: 0.6rem;">Kejuruan (${escapeHtml(Array.from(col.applicableJurNorms).join(', ').toUpperCase())})</span>`);
+    return `<th class="text-center px-2 py-2" style="min-width: 118px; font-size: 0.76rem; line-height: 1.25;">${escapeHtml(col.label)}${typeBadge}</th>`;
+  }).join('')}
     </tr>
   `;
 
@@ -12444,7 +12508,7 @@ window.populateCetakJurusanAndKelasDropdowns = populateCetakJurusanAndKelasDropd
 window.updateCetakPreviewCount = updateCetakPreviewCount;
 window.prosesCetakKartu = prosesCetakKartu;
 window.cetakKartuSiswa = cetakKartuSiswa;
-window.filterSoalList = () => {};
+window.filterSoalList = () => { };
 window.filterHasilList = filterHasilList;
 window.bersihkanHasilSimulasiModal = bersihkanHasilSimulasiModal;
 window.generateNewToken = generateNewToken;
