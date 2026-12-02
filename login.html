@@ -114,12 +114,18 @@
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Configs & Auth -->
-  <script src="js/config.js?v=95"></script>
+  <script src="js/config.js?v=96"></script>
   <script src="js/supabase-config.js?v=93"></script>
-  <script src="js/db-adapter.js?v=95"></script>
-  <script src="js/auth.js?v=95"></script>
+  <script src="js/db-adapter.js?v=96"></script>
+  <script src="js/auth.js?v=96"></script>
 
   <script>
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === 'visible' && typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
+        Auth.enforceExamBrowserForStudentPage();
+      }
+    });
+
     // Show configuration warnings or local demo notice
     document.addEventListener("DOMContentLoaded", async () => {
       const btnLogin = document.getElementById('btn-login-peserta');
@@ -204,7 +210,7 @@
           timer: 1500,
           showConfirmButton: false
         }).then(() => {
-          window.location.href = 'ujian.html?v=95';
+          window.location.href = 'ujian.html?v=96';
         });
       } catch (err) {
         Swal.fire('Login Gagal', err.message || 'Terjadi kesalahan.', 'error');
