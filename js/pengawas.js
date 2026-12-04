@@ -270,6 +270,7 @@ async function refreshProctorData(showSpin = false) {
     if (loadBox) {
       loadBox.innerHTML = `<span class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>Gagal memuat data peserta. Tekan tombol Refresh di kanan atas.</span>`;
     }
+    try { renderProctorActiveMapelBanner(); } catch (e) {}
   } finally {
     if (showSpin && icons.length > 0) setTimeout(() => icons.forEach(ic => ic.classList.remove('spin-anim')), 300);
   }
@@ -671,7 +672,16 @@ function renderKelasPickerButtons() {
 
   if (syncBadge) {
     const shardCount = (window.getSupabaseShards && window.getSupabaseShards().length) || 1;
-    syncBadge.innerText = `${kelasCounts.size} Kelas • ${proctorMasterJurusan.length} Jurusan • ${proctorAllPeserta.length} Siswa (${shardCount} Server)`;
+    const degraded = (window.getDegradedSupabaseShards && window.getDegradedSupabaseShards()) || [];
+    if (degraded.length > 0 && shardCount > 1) {
+      const okCount = Math.max(0, shardCount - degraded.length);
+      const downNames = degraded.map(d => d.name || `Server ${d.id}`).join(', ');
+      syncBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning text-wrap text-start';
+      syncBadge.innerText = `${kelasCounts.size} Kelas • ${proctorMasterJurusan.length} Jurusan • ${proctorAllPeserta.length} Siswa (${okCount}/${shardCount} Server aktif; gangguan: ${downNames})`;
+    } else {
+      syncBadge.className = 'badge bg-success-subtle text-success border border-success-subtle text-wrap text-start';
+      syncBadge.innerText = `${kelasCounts.size} Kelas • ${proctorMasterJurusan.length} Jurusan • ${proctorAllPeserta.length} Siswa (${shardCount} Server)`;
+    }
   }
 
   // Render chip filter Jurusan
