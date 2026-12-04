@@ -98,10 +98,10 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=97"></script>
-  <script src="js/supabase-config.js?v=98"></script>
-  <script src="js/db-adapter.js?v=98"></script>
-  <script src="js/auth.js?v=98"></script>
+  <script src="js/config.js?v=95"></script>
+  <script src="js/supabase-config.js?v=93"></script>
+  <script src="js/db-adapter.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
 
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
@@ -118,12 +118,6 @@
       if (allowed && btnLogin) {
         btnLogin.disabled = false;
         btnLogin.innerHTML = prevHtml;
-      }
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === 'visible' && typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
-        Auth.enforceExamBrowserForStudentPage();
       }
     });
 
@@ -203,7 +197,7 @@
             timer: 1800,
             showConfirmButton: false
           }).then(() => {
-            window.location.href = 'ujian.html?v=97';
+            window.location.href = 'ujian.html?v=95';
           });
           return true;
         } catch (takeoverErr) {
@@ -276,7 +270,7 @@
           return;
         }
 
-        window.location.href = 'ujian.html?v=97';
+        window.location.href = 'ujian.html?v=95';
       } catch (err) {
         if (err && err.code === 'MULTI_DEVICE_ACTIVE') {
           const moved = await handleMultiDeviceTakeoverModal(num, pass, err);

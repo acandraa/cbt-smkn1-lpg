@@ -1517,32 +1517,24 @@
                         minlength="4" maxlength="12" placeholder="Contoh: 123456" autocomplete="off">
                     </div>
                     <div class="form-text">PIN ini ditentukan oleh Admin/Panitia untuk keluar dari aplikasi
-                      <strong>ExamBrowser Android</strong>. Otomatis tersinkron ke HP peserta saat login ujian.
+                      <strong>ExamBrowser Android</strong>. Otomatis tersinkron ke HP peserta saat login ujian.</div>
+                  </div>
+
+                  <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="settings-portal-active" checked>
+                    <label class="form-check-label fw-semibold" for="settings-portal-active">Buka Akses Link Portal
+                      Siswa</label>
+                    <div class="form-text">Jika dimatikan, link portal ujian siswa langsung <strong>ditutup/dikunci</strong>
+                      untuk semua siswa (Chrome, Safari, maupun ExamBrowser). Admin, Guru, &amp; Pengawas tetap bisa masuk.
                     </div>
                   </div>
 
-                  <div class="mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <span class="small fw-semibold text-muted">Status Akses Link Saat Ini:</span>
-                    <span class="badge bg-success" id="portal-access-status-badge">Link Terbuka (Semua Browser)</span>
-                  </div>
-
                   <div class="mb-3 form-check form-switch">
-                    <input class="form-check-input" type="checkbox" role="switch" id="settings-portal-active"
-                      onchange="quickTogglePortalAccess()" checked>
-                    <label class="form-check-label fw-semibold" for="settings-portal-active">Buka Akses Link Portal
-                      Siswa</label>
-                    <div class="form-text">Langsung tersimpan saat digeser. Jika dimatikan, link ujian siswa otomatis
-                      <strong>ditutup/dikunci</strong> (Chrome, Safari, maupun ExamBrowser). Admin, Guru, &amp; Pengawas
-                      tetap bisa masuk.</div>
-                  </div>
-
-                  <div class="mb-3 form-check form-switch">
-                    <input class="form-check-input" type="checkbox" role="switch" id="settings-require-exambrowser"
-                      onchange="quickTogglePortalAccess()">
+                    <input class="form-check-input" type="checkbox" role="switch" id="settings-require-exambrowser">
                     <label class="form-check-label fw-semibold" for="settings-require-exambrowser">Wajib Gunakan
                       ExamBrowser Android (Blokir Chrome/Safari)</label>
-                    <div class="form-text">Langsung tersimpan saat digeser. Matikan jika siswa boleh lewat browser biasa
-                      (Chrome/Safari). Nyalakan jika wajib memakai APK ExamBrowser Android.</div>
+                    <div class="form-text">Matikan jika ingin siswa dapat mengakses ujian lewat browser biasa (Chrome,
+                      Safari, dll.). Nyalakan jika wajib lewat APK ExamBrowser Android.</div>
                   </div>
 
                   <div class="mb-3 form-check form-switch">
@@ -2822,13 +2814,13 @@ Jawaban: B"></textarea>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- CBT Modules -->
-  <script src="js/config.js?v=97"></script>
-  <script src="js/supabase-config.js?v=98"></script>
-  <script src="js/db-adapter.js?v=98"></script>
-  <script src="js/auth.js?v=98"></script>
+  <script src="js/config.js?v=95"></script>
+  <script src="js/supabase-config.js?v=93"></script>
+  <script src="js/db-adapter.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
   <script src="js/excel-helpers.js?v=93"></script>
   <script src="js/templates.js?v=93"></script>
-  <script src="js/admin.js?v=98"></script>
+  <script src="js/admin.js?v=95"></script>
   <script>
     // Dark mode logic
     const themeToggleBtn = document.getElementById('theme-toggle-admin');

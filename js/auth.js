@@ -91,7 +91,6 @@ const Auth = {
     if (shards.length > 1) {
       await Promise.allSettled(shards.map(async (shard) => {
         if (!shard.client || !shard.client.auth) return null;
-        if (window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(shard.id)) return null;
         const { data } = await shard.client.auth.getSession();
         if (!data || !data.session) {
           await shard.client.auth.signInWithPassword({ email: sysEmail, password: sysPass });
@@ -465,41 +464,6 @@ const Auth = {
     return { blocked: false, newToken };
   },
 
-  // Helper: Selesai seketika begitu salah satu shard menemukan akun yang cocok, tanpa menunggu shard lain yang lambat/offline
-  _raceShardForWinner(promises) {
-    return new Promise((resolve) => {
-      const list = Array.isArray(promises) ? promises : [];
-      if (list.length === 0) {
-        resolve({ winnerResult: null, allResults: [] });
-        return;
-      }
-      let settled = 0;
-      let resolved = false;
-      const allResults = new Array(list.length).fill(null);
-
-      list.forEach((p, idx) => {
-        Promise.resolve(p)
-          .then((res) => {
-            allResults[idx] = res;
-            if (!resolved && res && res.winner) {
-              resolved = true;
-              resolve({ winnerResult: res, allResults });
-            }
-          })
-          .catch(() => {
-            allResults[idx] = null;
-          })
-          .finally(() => {
-            settled++;
-            if (!resolved && settled === list.length) {
-              resolved = true;
-              resolve({ winnerResult: null, allResults });
-            }
-          });
-      });
-    });
-  },
-
   // Login peserta using Nomor Peserta and Password (mendukung Multi-Shard Auto-Routing, Anti-Gagal Login & Single-Device Lock)
   async loginPeserta(nomorPeserta, password, options = {}) {
     const access = await this.checkPortalAccessAsync();
@@ -535,19 +499,20 @@ const Auth = {
         }
       }
 
-      // Jika belum ketemu di shard terakhir, cari di shard lainnya (menang cepat tanpa tertahan shard yang offline)
+      // Jika belum ketemu di shard terakhir, cari di shard lainnya
       if (!winner) {
         const remainingShards = prioritizedShard
           ? shards.filter(s => String(s.id) !== String(prioritizedShard.id))
           : shards;
 
-        const raceRes = await this._raceShardForWinner(
+        const results = await Promise.all(
           remainingShards.map(shard => this._tryDirectLoginOnShard(shard, email, cleanPass, rawPass, cleanNomor))
         );
-        if (raceRes.winnerResult && raceRes.winnerResult.winner) {
-          winner = raceRes.winnerResult.winner;
+        const found = results.find(r => r && r.winner !== null);
+        if (found) {
+          winner = found.winner;
         }
-        if (raceRes.allResults.some(r => r && r.networkErr)) {
+        if (results.some(r => r && r.networkErr)) {
           anyNetworkError = true;
         }
       }
@@ -557,12 +522,13 @@ const Auth = {
       // cek langsung ke tabel peserta di semua shard
       let wrongPasswordDetected = false;
       if (!winner) {
-        const healRace = await this._raceShardForWinner(
+        const healResults = await Promise.all(
           shards.map(shard => this._trySelfHealLoginOnShard(shard, rawNomor, cleanNomor, rawPass))
         );
-        if (healRace.winnerResult && healRace.winnerResult.winner) {
-          winner = healRace.winnerResult.winner;
-        } else if (healRace.allResults.some(r => r && r.userFoundButWrongPassword)) {
+        const healed = healResults.find(r => r && r.winner);
+        if (healed && healed.winner) {
+          winner = healed.winner;
+        } else if (healResults.some(r => r && r.userFoundButWrongPassword)) {
           wrongPasswordDetected = true;
         }
       }
@@ -781,7 +747,6 @@ const Auth = {
             if (shards.length > 1) {
               await Promise.allSettled(shards.map(async (ms) => {
                 if (ms.client && ms.client.auth) {
-                  if (window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(ms.id)) return;
                   const { data } = await ms.client.auth.getSession();
                   if (!data || !data.session) {
                     await ms.client.auth.signInWithPassword({ email: sysEmail, password: sysPass });
@@ -857,7 +822,7 @@ const Auth = {
       });
 
       if (missingShards.length > 0) {
-        // Auto-heal sesi admin di shard yang belum login (lewati shard yang sedang gangguan/cooldown)
+        // Auto-heal sesi admin di shard yang belum login
         let syncCreds = null;
         try {
           syncCreds = JSON.parse(sessionStorage.getItem('CBT_ADMIN_AUTH_SYNC') || 'null');
@@ -867,7 +832,6 @@ const Auth = {
 
         await Promise.allSettled(missingShards.map(async (ms) => {
           if (ms.client && ms.client.auth) {
-            if (window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(ms.id)) return;
             try {
               await ms.client.auth.signInWithPassword({ email: adminEmail, password: adminPass });
             } catch (e) {
@@ -882,11 +846,15 @@ const Auth = {
         );
       }
 
-      const firstValid = checks.find(c => c.status === 'fulfilled' && c.value && c.value.data && c.value.data.session);
-      if (firstValid) {
-        if (!session) session = firstValid.value.data.session;
-      } else {
+      const anyMissing = checks.some(c => {
+        if (c.status !== 'fulfilled' || !c.value || !c.value.data) return true;
+        return !c.value.data.session;
+      });
+      if (anyMissing) {
         session = null;
+      } else if (!session) {
+        const firstValid = checks.find(c => c.status === 'fulfilled' && c.value && c.value.data && c.value.data.session);
+        if (firstValid) session = firstValid.value.data.session;
       }
     }
 
@@ -1043,13 +1011,7 @@ const Auth = {
   // Kunci halaman peserta jika portal ditutup Admin atau wajib ExamBrowser
   async enforceExamBrowserForStudentPage() {
     const res = await this.checkPortalAccessAsync();
-    const existingBlocker = document.getElementById('exambrowser-required-blocker');
-    if (res.allowed) {
-      if (existingBlocker) {
-        window.location.reload();
-      }
-      return true;
-    }
+    if (res.allowed) return true;
 
     if (res.reason === 'PORTAL_CLOSED') {
       this._renderStudentAccessBlocker(

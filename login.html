@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,11 +19,9 @@
       padding-top: 60px;
       padding-bottom: 60px;
     }
-
     .nav-tabs-custom {
       border-bottom: 2px solid rgba(0, 0, 0, 0.05);
     }
-
     .nav-tabs-custom .nav-link {
       border: none;
       color: var(--secondary-color);
@@ -33,19 +30,17 @@
       background: transparent;
       transition: all 0.2s ease;
     }
-
     .nav-tabs-custom .nav-link.active {
       color: var(--primary-color);
       border-bottom: 3px solid var(--primary-color);
     }
   </style>
 </head>
-
 <body class="d-flex align-items-center" style="min-height: 100vh;">
 
   <div class="container">
     <div class="login-container">
-
+      
       <!-- Back Link -->
       <div class="mb-4">
         <a href="index.html" class="text-decoration-none text-muted">
@@ -57,8 +52,7 @@
       <div id="config-warning" class="alert alert-warning d-none" role="alert">
         <h5 class="alert-heading"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfigurasi Supabase Kosong</h5>
         <p class="small mb-0">
-          Koneksi Supabase belum diatur. Untuk pengujian pertama, Anda dapat masuk sebagai Admin untuk melakukan
-          konfigurasi melalui panel pengaturan.
+          Koneksi Supabase belum diatur. Untuk pengujian pertama, Anda dapat masuk sebagai Admin untuk melakukan konfigurasi melalui panel pengaturan.
         </p>
         <hr class="my-2">
         <div class="d-grid">
@@ -72,9 +66,9 @@
       <div class="glass-card p-4">
         <div class="text-center mb-4">
           <svg width="60" height="60" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="mb-3">
-            <circle cx="50" cy="50" r="45" fill="#0d6efd" stroke="#ffffff" stroke-width="4" />
-            <path d="M50 20 L25 40 L35 40 L35 75 L65 75 L65 40 L75 40 Z" fill="#ffffff" />
-            <circle cx="50" cy="50" r="8" fill="#ffc107" />
+            <circle cx="50" cy="50" r="45" fill="#0d6efd" stroke="#ffffff" stroke-width="4"/>
+            <path d="M50 20 L25 40 L35 40 L35 75 L65 75 L65 40 L75 40 Z" fill="#ffffff"/>
+            <circle cx="50" cy="50" r="8" fill="#ffc107"/>
           </svg>
           <h4 class="fw-bold" style="color: #1e3c72;">CBT SMKN 1 Lempuing</h4>
           <p class="text-muted small">Silakan masuk menggunakan kredensial Anda</p>
@@ -82,33 +76,31 @@
 
         <!-- Peserta Login Form -->
         <div id="peserta">
-          <form id="form-peserta" autocomplete="off">
-            <div class="mb-3">
-              <label for="peserta-username" class="form-label font-heading fw-semibold">Username Peserta</label>
-              <div class="input-group">
-                <span class="input-group-text"><i class="bi bi-person-fill"></i></span>
-                <input type="text" class="form-control" id="peserta-username" placeholder="Masukkan username Anda"
-                  required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <form id="form-peserta" autocomplete="off">
+              <div class="mb-3">
+                <label for="peserta-username" class="form-label font-heading fw-semibold">Username Peserta</label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-person-fill"></i></span>
+                  <input type="text" class="form-control" id="peserta-username" placeholder="Masukkan username Anda" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+                </div>
               </div>
-            </div>
-            <div class="mb-4">
-              <label for="peserta-password" class="form-label font-heading fw-semibold">Password</label>
-              <div class="input-group">
-                <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
-                <input type="password" class="form-control" id="peserta-password" placeholder="Masukkan password Anda"
-                  required autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false">
-                <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('peserta-password')">
-                  <i class="bi bi-eye" id="peserta-password-eye"></i>
+              <div class="mb-4">
+                <label for="peserta-password" class="form-label font-heading fw-semibold">Password</label>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                  <input type="password" class="form-control" id="peserta-password" placeholder="Masukkan password Anda" required autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+                  <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('peserta-password')">
+                    <i class="bi bi-eye" id="peserta-password-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="d-grid mb-3">
+                <button type="submit" class="btn btn-primary-custom text-white" id="btn-login-peserta">
+                  Masuk Ujian <i class="bi bi-box-arrow-in-right ms-1"></i>
                 </button>
               </div>
-            </div>
-            <div class="d-grid mb-3">
-              <button type="submit" class="btn btn-primary-custom text-white" id="btn-login-peserta">
-                Masuk Ujian <i class="bi bi-box-arrow-in-right ms-1"></i>
-              </button>
-            </div>
-          </form>
-        </div>
+            </form>
+          </div>
 
       </div>
     </div>
@@ -122,18 +114,12 @@
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Configs & Auth -->
-  <script src="js/config.js?v=97"></script>
-  <script src="js/supabase-config.js?v=98"></script>
-  <script src="js/db-adapter.js?v=98"></script>
-  <script src="js/auth.js?v=98"></script>
+  <script src="js/config.js?v=95"></script>
+  <script src="js/supabase-config.js?v=93"></script>
+  <script src="js/db-adapter.js?v=95"></script>
+  <script src="js/auth.js?v=95"></script>
 
   <script>
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === 'visible' && typeof Auth !== 'undefined' && typeof Auth.enforceExamBrowserForStudentPage === 'function') {
-        Auth.enforceExamBrowserForStudentPage();
-      }
-    });
-
     // Show configuration warnings or local demo notice
     document.addEventListener("DOMContentLoaded", async () => {
       const btnLogin = document.getElementById('btn-login-peserta');
@@ -218,7 +204,7 @@
           timer: 1500,
           showConfirmButton: false
         }).then(() => {
-          window.location.href = 'ujian.html?v=97';
+          window.location.href = 'ujian.html?v=95';
         });
       } catch (err) {
         Swal.fire('Login Gagal', err.message || 'Terjadi kesalahan.', 'error');
@@ -228,5 +214,5 @@
     });
   </script>
 </body>
-
 </html>
+
