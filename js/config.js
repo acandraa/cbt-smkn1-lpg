@@ -34,38 +34,38 @@ window.CBT_SUPABASE_SHARDS = [
   {
     id: 1,
     name: "Server 1 (TKJ / Sesi 1)",
-    url: "https://qozeuewusvoefcmofkgt.supabase.co",
-    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvemV1ZXd1c3ZvZWZjbW9ma2d0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTI4NzQsImV4cCI6MjA5NzI2ODg3NH0.MiF4BYgPruvW8tlqZqn8_ZZ2IFNXPP1VsEqVSHNWB7E"
+    url: "https://hgfymasbiderbtwjwjyd.supabase.co/",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhnZnltYXNiaWRlcmJ0d2p3anlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzg0OTEsImV4cCI6MjExMTkxNDQ5MX0.Fa_3jkRee_fFMwYJtIoqocRuhi3uOSqy2gJHiBuXMaM"
   },
   {
     id: 2,
     name: "Server 2 (ATP / Sesi 2)",
-    url: "https://uecyjrkpjzajhutmhuld.supabase.co",
-    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVlY3lqcmtwanphamh1dG1odWxkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2NzkxMTcsImV4cCI6MjA5NzI1NTExN30.R4ZCEsS2neePedTTNR6Du3loBANkInfegJuQ-jLeKek"
+    url: "https://pyownqfyazjrklrtdmxe.supabase.co/",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5b3ducWZ5YXpqcmtscnRkbXhlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNDI5MDYsImV4cCI6MjExMTkxODkwNn0.1RXyt6TPKE7myPk37cK-l79sncJlucHllDAji4TL_ic"
   },
   {
     id: 3,
     name: "Server 3 (TKRO / Sesi 3)",
-    url: "https://pevzqjpgdwjefysbqggy.supabase.co",
-    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBldnpxanBnZHdqZWZ5c2JxZ2d5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNzQyMTAsImV4cCI6MjEwOTk1MDIxMH0.4HKqxcFZZLhPb7CRi54Jfv4KI-kuH0JH6aHFWyzZo-s"
+    url: "https://lxdszndpsueplxpnbpho.supabase.co/",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4ZHN6bmRwc3VlcGx4cG5icGhvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNDc4OTcsImV4cCI6MjExMTkyMzg5N30.7U1LGzPKnPGadk0AZxJQTeC0n3EPZMj3tRDOWkG9n94"
   },
   {
     id: 4,
     name: "Server 4 (TBSM / Sesi 4)",
-    url: "https://llxnzfptosowlfzviyug.supabase.co",
-    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxseG56ZnB0b3Nvd2xmenZpeXVnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNzMyNTQsImV4cCI6MjEwOTk0OTI1NH0.fOzMw8FfCwYTpuwpAz84NNYpTJ47vTgnBBiVAsEeidQ"
+    url: "https://ggzjosnoswjzkqrhqexk.supabase.co/",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdnempvc25vc3dqemtxcmhxZXhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNTg2MDEsImV4cCI6MjExMTkzNDYwMX0.n6ROV7l7R006sY7l5L5-HHMe89eoRYg98c8Wc2VHkAc"
   },
   {
     id: 5,
     name: "Server 5 (Akuntansi / Sesi 5)",
-    url: "https://yiiiynemqaosspxzbngd.supabase.co",
-    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlpaWl5bmVtcWFvc3NweHpibmdkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNzcxNzEsImV4cCI6MjEwOTk1MzE3MX0.2oCkV30Xf4W99MRRucoMfLGxFLJRyMhLIGGHPeipGQw"
+    url: "https://jejrrofvaqultwehtbql.supabase.co/",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImplanJyb2Z2YXF1bHR3ZWh0YnFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjA0MzEsImV4cCI6MjExMTkzNjQzMX0.v6KnwUn31h_MvkssAy3zgkW2tP6UluRiar2SpxKR0pA"
   }
 ];
 
 // Fallback jika CBT_SUPABASE_SHARDS di atas tidak diisi
-window.CBT_DEFAULT_SUPABASE_URL = "https://qozeuewusvoefcmofkgt.supabase.co";
-window.CBT_DEFAULT_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvemV1ZXd1c3ZvZWZjbW9ma2d0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTI4NzQsImV4cCI6MjA5NzI2ODg3NH0.MiF4BYgPruvW8tlqZqn8_ZZ2IFNXPP1VsEqVSHNWB7E";
+window.CBT_DEFAULT_SUPABASE_URL = "https://jejrrofvaqultwehtbql.supabase.co/";
+window.CBT_DEFAULT_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImplanJyb2Z2YXF1bHR3ZWh0YnFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNjA0MzEsImV4cCI6MjExMTkzNjQzMX0.v6KnwUn31h_MvkssAy3zgkW2tP6UluRiar2SpxKR0pA";
 
 // =====================================================================
 // 3. KEAMANAN EXAMBROWSER ANDROID (DEFAULT SAAT BELUM DIATUR DARI ADMIN)

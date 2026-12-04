@@ -374,6 +374,14 @@ CREATE POLICY "Authenticated users can view kelas"
   ON public.kelas FOR SELECT TO anon, authenticated USING (TRUE);
 
 -- ==========================================
+-- 8b. GRANT SCHEMA & TABLE PRIVILEGES (WAJIB UNTUK PROJECT SUPABASE BARU)
+-- ==========================================
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
+
+-- ==========================================
 -- 9. SEED DEFAULT ADMIN USER
 -- ==========================================
 -- Creates the default admin account: admin@smkn1lempuing.sch.id / admin123

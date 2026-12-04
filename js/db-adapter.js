@@ -111,7 +111,7 @@ const DB = {
       const curEmail = String(data?.session?.user?.email || '').toLowerCase();
       if (!data || !data.session || !curEmail.includes('admin')) {
         let syncCreds = null;
-        try { syncCreds = JSON.parse(sessionStorage.getItem('CBT_ADMIN_AUTH_SYNC') || 'null'); } catch (e) { }
+        try { syncCreds = JSON.parse(sessionStorage.getItem('CBT_ADMIN_AUTH_SYNC') || 'null'); } catch (e) {}
         const email = (syncCreds && syncCreds.email) || 'admin@smkn1lempuing.sch.id';
         const pass = (syncCreds && syncCreds.password) || 'admin123';
         const res = await target.auth.signInWithPassword({ email, password: pass });
@@ -183,7 +183,7 @@ const DB = {
 
   // Helper: Generate Mock UUIDs
   uuidv4() {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
       var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
       return v.toString(16);
     });
@@ -431,11 +431,7 @@ const DB = {
     if (this.isLocal() || this.isPhp()) return true;
     const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
     if (shards.length > 1) {
-      await Promise.allSettled(shards.map(s => {
-        if (!s.client) return Promise.resolve(false);
-        if (window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(s.id)) return Promise.resolve(false);
-        return this.ensureAdminAuth(s.client);
-      }));
+      await Promise.allSettled(shards.map(s => s.client ? this.ensureAdminAuth(s.client) : Promise.resolve(false)));
       if (window.setActiveSupabaseShard) window.setActiveSupabaseShard('all');
       return true;
     }
@@ -491,7 +487,7 @@ const DB = {
     try {
       const raw = localStorage.getItem('CBT_PENGAWAS_REGISTRY_V1');
       if (raw) localCached = JSON.parse(raw);
-    } catch (e) { }
+    } catch (e) {}
 
     if (this.isLocal() || this.isPhp()) {
       const base = localCached || def;
@@ -504,14 +500,24 @@ const DB = {
 
     const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
     const primary = (shards[0] && shards[0].client) || window.supabaseClient;
-    const remote = await this._readPengawasRegistryFromSysRow(primary);
+    let remote = null;
+    if (shards.length > 1) {
+      const idx = Math.floor(Math.random() * shards.length);
+      const picked = shards[idx] && shards[idx].client;
+      if (picked) {
+        remote = await this._readPengawasRegistryFromSysRow(picked).catch(() => null);
+      }
+    }
+    if (!remote && primary) {
+      remote = await this._readPengawasRegistryFromSysRow(primary);
+    }
     const chosen = remote || localCached || def;
     const normalized = {
       config: { ...def.config, ...(chosen.config || {}) },
       accounts: Array.isArray(chosen.accounts) ? chosen.accounts : [],
       updated_at: chosen.updated_at || null
     };
-    try { localStorage.setItem('CBT_PENGAWAS_REGISTRY_V1', JSON.stringify(normalized)); } catch (e) { }
+    try { localStorage.setItem('CBT_PENGAWAS_REGISTRY_V1', JSON.stringify(normalized)); } catch (e) {}
     return normalized;
   },
 
@@ -522,7 +528,7 @@ const DB = {
       accounts: Array.isArray(regObj && regObj.accounts) ? regObj.accounts : [],
       updated_at: new Date().toISOString()
     };
-    try { localStorage.setItem('CBT_PENGAWAS_REGISTRY_V1', JSON.stringify(clean)); } catch (e) { }
+    try { localStorage.setItem('CBT_PENGAWAS_REGISTRY_V1', JSON.stringify(clean)); } catch (e) {}
 
     if (this.isLocal() || this.isPhp()) {
       return clean;
@@ -817,7 +823,7 @@ const DB = {
     if (shards.length > 1) {
       await Promise.allSettled(shards.map(s => s.client && this._writePaketCatalogToSysRow(s.client, list)));
     } else if (window.supabaseClient) {
-      await this._writePaketCatalogToSysRow(window.supabaseClient, list).catch(() => { });
+      await this._writePaketCatalogToSysRow(window.supabaseClient, list).catch(() => {});
     }
     return list;
   },
@@ -913,7 +919,7 @@ const DB = {
     if (shards.length > 1) {
       await Promise.allSettled(shards.map(s => s.client && this._writeMasterCatalogToSysRow(s.client, catalog)));
     } else if (window.supabaseClient) {
-      await this._writeMasterCatalogToSysRow(window.supabaseClient, catalog).catch(() => { });
+      await this._writeMasterCatalogToSysRow(window.supabaseClient, catalog).catch(() => {});
     }
     return catalog;
   },
@@ -1089,7 +1095,7 @@ const DB = {
           }
         });
       }
-    } catch (e) { }
+    } catch (e) {}
 
     const list = Array.from(mapByUser.values());
     return list.sort((a, b) => (a.nama_lengkap || '').localeCompare(b.nama_lengkap || ''));
@@ -1206,7 +1212,7 @@ const DB = {
         await this.executeWithAdminAuth(client, async (c) => {
           await c.from('guru').upsert(savedRecord, { onConflict: 'id' });
         });
-      } catch (e) { }
+      } catch (e) {}
       // Selalu sinkronkan ke baris registri sistem agar 100% jalan walau tabel guru belum dibuat
       await this._writeGuruToSysRow(client, currentList);
     }));
@@ -1233,7 +1239,7 @@ const DB = {
         await this.executeWithAdminAuth(client, async (c) => {
           await c.from('guru').delete().eq('id', id);
         });
-      } catch (e) { }
+      } catch (e) {}
       await this._writeGuruToSysRow(client, currentList);
     }));
   },
@@ -1584,24 +1590,10 @@ const DB = {
           .eq('id', 1)
           .maybeSingle();
         if (!error && data) tableData = data;
-      } catch (e) { }
+      } catch (e) {}
 
       // Baca juga dari baris registri sistem (selalu dapat diakses lintas shard walau tabel pengaturan_ujian kosong / terkena RLS)
-      let sysData = await this._readSettingsFromSysRow(window.supabaseClient);
-
-      // Jika shard utama gagal/kosong (misal sedang gangguan), coba baca pengaturan dari shard lain yang sehat
-      if (!tableData && !sysData) {
-        const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
-        for (const s of shards) {
-          if (!s.client || s.client === window.supabaseClient) continue;
-          if (window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(s.id)) continue;
-          const alt = await this._readSettingsFromSysRow(s.client);
-          if (alt) {
-            sysData = alt;
-            break;
-          }
-        }
-      }
+      const sysData = await this._readSettingsFromSysRow(window.supabaseClient);
 
       if (tableData && sysData) {
         const tMs = tableData.updated_at ? new Date(tableData.updated_at).getTime() : 0;
@@ -1658,7 +1650,7 @@ const DB = {
 
       // Pertahankan card_branding & exambrowser_pin yang sudah tersimpan di SETTINGS_SYS_ROW_ID
       let existingSys = null;
-      try { existingSys = await this._readSettingsFromSysRow(window.supabaseClient); } catch (e) { }
+      try { existingSys = await this._readSettingsFromSysRow(window.supabaseClient); } catch (e) {}
       const resolvedEbPin = cleanEbPin || (existingSys && existingSys.exambrowser_pin) || '123456';
       const sysPayload = {
         ...(existingSys || {}),
@@ -1679,7 +1671,7 @@ const DB = {
               await c.from('pengaturan_ujian').upsert(payload, { onConflict: 'id' });
             }
           });
-        } catch (e) { }
+        } catch (e) {}
         await this._writeSettingsToSysRow(client, sysPayload);
       }));
 
@@ -1692,7 +1684,7 @@ const DB = {
     try {
       const raw = localStorage.getItem('CBT_CETAK_KARTU_BRANDING_V1');
       if (raw) localObj = JSON.parse(raw);
-    } catch (e) { }
+    } catch (e) {}
 
     if (this.isLocal() || this.isPhp()) {
       return localObj;
@@ -1702,17 +1694,17 @@ const DB = {
       const sys = await this._readSettingsFromSysRow(window.supabaseClient);
       if (sys && sys.card_branding && typeof sys.card_branding === 'object') {
         if (!localObj) {
-          try { localStorage.setItem('CBT_CETAK_KARTU_BRANDING_V1', JSON.stringify(sys.card_branding)); } catch (e) { }
+          try { localStorage.setItem('CBT_CETAK_KARTU_BRANDING_V1', JSON.stringify(sys.card_branding)); } catch (e) {}
           return sys.card_branding;
         }
         const lMs = localObj.updated_at ? new Date(localObj.updated_at).getTime() : 0;
         const sMs = sys.card_branding.updated_at ? new Date(sys.card_branding.updated_at).getTime() : 0;
         if (sMs > lMs) {
-          try { localStorage.setItem('CBT_CETAK_KARTU_BRANDING_V1', JSON.stringify(sys.card_branding)); } catch (e) { }
+          try { localStorage.setItem('CBT_CETAK_KARTU_BRANDING_V1', JSON.stringify(sys.card_branding)); } catch (e) {}
           return sys.card_branding;
         }
       }
-    } catch (e) { }
+    } catch (e) {}
 
     return localObj;
   },
@@ -1724,7 +1716,7 @@ const DB = {
     };
     try {
       localStorage.setItem('CBT_CETAK_KARTU_BRANDING_V1', JSON.stringify(clean));
-    } catch (e) { }
+    } catch (e) {}
 
     if (this.isLocal() || this.isPhp()) {
       return clean;
@@ -1745,6 +1737,21 @@ const DB = {
     return clean;
   },
 
+  // Helper: Ambil seluruh halaman (>1000 baris) dari query Supabase PostgREST secara deterministik
+  async _fetchAllSupabasePages(buildQuery, pageSize = 1000, maxPages = 40) {
+    const all = [];
+    for (let page = 0; page < maxPages; page++) {
+      const from = page * pageSize;
+      const to = from + pageSize - 1;
+      const { data, error } = await buildQuery().range(from, to);
+      if (error) return { data: all.length > 0 ? all : null, error };
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length > 0) all.push(...rows);
+      if (rows.length < pageSize) break;
+    }
+    return { data: all, error: null };
+  },
+
   // -------------------------------------------------------------
   // PESERTA (STUDENTS) MANAGEMENT
   // -------------------------------------------------------------
@@ -1755,24 +1762,26 @@ const DB = {
     } else {
       const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
       const isUnified = (options && options.forceAllShards) || (window.isUnifiedSupabaseMode && window.isUnifiedSupabaseMode());
+      const selectCols = (options && options.lite)
+        ? 'id, username, nama_lengkap, jurusan, kelas, ruang, sesi, status_ujian, pelanggaran, is_locked, active_session_token, created_at'
+        : '*';
 
       if (isUnified && shards.length > 1) {
         // Tarik data seluruh siswa dari ke-5 server secara paralel
         const results = await Promise.allSettled(shards.map(async (shard) => {
           if (!shard.client) return [];
-          let { data, error } = await shard.client
-            .from('peserta')
-            .select('*')
-            .order('created_at', { ascending: false });
-          // Jika terkena RLS atau belum terautentikasi di shard ini, auto-auth lalu coba ulang (kecuali jika shard sedang timeout/gangguan)
-          const isTimeoutErr = Boolean(error && (error.code === 'TIMEOUT' || String(error.message || '').toLowerCase().includes('network timeout')));
-          const shardHealthy = !(window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(shard.id));
-          if (!isTimeoutErr && shardHealthy && (error || (options && options.forceAllShards && (!data || data.length === 0)))) {
-            await this.ensureAdminAuth(shard.client);
-            const retry = await shard.client
+          const fetchPesertaFromClient = () => this._fetchAllSupabasePages(() =>
+            shard.client
               .from('peserta')
-              .select('*')
-              .order('created_at', { ascending: false });
+              .select(selectCols)
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: true })
+          );
+          let { data, error } = await fetchPesertaFromClient();
+          // Jika terkena RLS atau belum terautentikasi di shard ini, auto-auth lalu coba ulang
+          if (error || (options && options.forceAllShards && (!data || data.length === 0))) {
+            await this.ensureAdminAuth(shard.client);
+            const retry = await fetchPesertaFromClient();
             if (!retry.error) {
               data = retry.data;
               error = null;
@@ -1800,10 +1809,13 @@ const DB = {
       }
 
       // Single shard / Server spesifik terpilih
-      const { data, error } = await window.supabaseClient
-        .from('peserta')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const { data, error } = await this._fetchAllSupabasePages(() =>
+        window.supabaseClient
+          .from('peserta')
+          .select(selectCols)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+      );
       if (error) throw error;
       const activeId = window.getActiveSupabaseShardId();
       const activeShard = shards.find(s => String(s.id) === String(activeId));
@@ -2040,7 +2052,7 @@ const DB = {
 
   _markNoSessionCol(client) {
     if (client && this._noSessionColClients) {
-      try { this._noSessionColClients.add(client); } catch (e) { }
+      try { this._noSessionColClients.add(client); } catch (e) {}
     }
   },
 
@@ -2434,45 +2446,63 @@ const DB = {
             wajib_exambrowser: localSettings.wajib_exambrowser !== undefined ? Boolean(localSettings.wajib_exambrowser) : defCfg.wajib_exambrowser
           };
         }
-      } catch (e) { }
+      } catch (e) {}
       return defCfg;
     }
-    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
-    const clients = shards.length > 0 ? shards.map(s => s.client).filter(Boolean) : [window.supabaseClient].filter(Boolean);
-    if (clients.length === 0) return defCfg;
-
-    // 1. Utamakan SETTINGS_SYS_ROW_ID (terbukti dapat dibaca oleh anon & authenticated lintas shard)
-    for (const client of clients) {
-      try {
-        const sysPromise = this._readSettingsFromSysRow(client);
-        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 3500));
-        const sysData = await Promise.race([sysPromise, timeoutPromise]);
-        if (sysData && typeof sysData === 'object' && (sysData.portal_aktif !== undefined || sysData.wajib_exambrowser !== undefined)) {
-          return {
-            portal_aktif: sysData.portal_aktif !== undefined ? Boolean(sysData.portal_aktif) : true,
-            wajib_exambrowser: sysData.wajib_exambrowser !== undefined ? Boolean(sysData.wajib_exambrowser) : defCfg.wajib_exambrowser
-          };
+    // Cache singkat 45 detik di sessionStorage agar cek portal saat navigasi/login ulang tidak boros request
+    try {
+      const cachedRaw = sessionStorage.getItem('CBT_PORTAL_CFG_CACHE');
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && cached.ts && (Date.now() - cached.ts) < 45000 && cached.cfg) {
+          return cached.cfg;
         }
-      } catch (e) { }
-    }
+      }
+    } catch (e) {}
 
-    // 2. Fallback: cek paket_soal PORTAL_CFG_PAKET_ID jika sudah diizinkan untuk anon
-    for (const client of clients) {
+    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+    // Sebar load ke shard terakhir siswa atau acak agar tidak menumpuk di Server 1 (shards[0])
+    let candidateClients = [];
+    if (shards.length > 0) {
+      let prefId = null;
+      try {
+        prefId = sessionStorage.getItem('CBT_PESERTA_ACTIVE_SHARD_ID') || localStorage.getItem('CBT_LAST_PESERTA_SHARD_ID');
+      } catch (e) {}
+      const prefShard = prefId ? shards.find(s => String(s.id) === String(prefId)) : null;
+      if (prefShard && prefShard.client) candidateClients.push(prefShard.client);
+      const randIdx = Math.floor(Math.random() * shards.length);
+      if (shards[randIdx] && shards[randIdx].client && !candidateClients.includes(shards[randIdx].client)) {
+        candidateClients.push(shards[randIdx].client);
+      }
+      if (shards[0] && shards[0].client && !candidateClients.includes(shards[0].client)) {
+        candidateClients.push(shards[0].client);
+      }
+    } else if (window.supabaseClient) {
+      candidateClients.push(window.supabaseClient);
+    }
+    if (candidateClients.length === 0) return defCfg;
+
+    for (const client of candidateClients) {
       try {
         const queryPromise = client
           .from('paket_soal')
           .select('id, jurusan, kelas')
           .eq('id', this.PORTAL_CFG_PAKET_ID)
           .maybeSingle();
-        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), 2500));
+        const timeoutPromise = new Promise(resolve => setTimeout(() => resolve({ data: null, timeout: true }), 3500));
         const res = await Promise.race([queryPromise, timeoutPromise]);
-        if (res && !res.error && res.data) {
-          return {
-            portal_aktif: String(res.data.jurusan || 'OPEN').toUpperCase() !== 'CLOSED',
-            wajib_exambrowser: String(res.data.kelas || '').toUpperCase() === 'EXAMBRO_ONLY'
+        const row = res && res.data;
+        if (row) {
+          const resultCfg = {
+            portal_aktif: String(row.jurusan || 'OPEN').toUpperCase() !== 'CLOSED',
+            wajib_exambrowser: String(row.kelas || '').toUpperCase() === 'EXAMBRO_ONLY'
           };
+          try {
+            sessionStorage.setItem('CBT_PORTAL_CFG_CACHE', JSON.stringify({ ts: Date.now(), cfg: resultCfg }));
+          } catch (e) {}
+          return resultCfg;
         }
-      } catch (e) { }
+      } catch (e) {}
     }
     return defCfg;
   },
@@ -2484,29 +2514,12 @@ const DB = {
     };
     try {
       localStorage.setItem('CBT_LOCAL_PORTAL_ACCESS', JSON.stringify(cfg));
-    } catch (e) { }
+      sessionStorage.setItem('CBT_PORTAL_CFG_CACHE', JSON.stringify({ ts: Date.now(), cfg }));
+    } catch (e) {}
 
     if (this.isLocal()) {
       return cfg;
     }
-
-    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
-    const clients = shards.length > 0 ? shards.map(s => s.client).filter(Boolean) : [window.supabaseClient].filter(Boolean);
-
-    // Ambil sysSettings terbaru agar field lain (card_branding, durasi, exambrowser_pin, dll.) tetap terjaga
-    let baseSys = null;
-    for (const cl of clients) {
-      try {
-        baseSys = await this._readSettingsFromSysRow(cl);
-        if (baseSys && typeof baseSys === 'object') break;
-      } catch (e) { }
-    }
-    const nextSys = {
-      ...(baseSys || {}),
-      portal_aktif: cfg.portal_aktif,
-      wajib_exambrowser: cfg.wajib_exambrowser,
-      updated_at: new Date().toISOString()
-    };
 
     const payload = {
       id: this.PORTAL_CFG_PAKET_ID,
@@ -2517,21 +2530,15 @@ const DB = {
       jadwal_selesai: '1970-01-01T00:00:00.000Z'
     };
 
-    const results = await Promise.allSettled(clients.map(async (client) => {
-      await this._writeSettingsToSysRow(client, nextSys);
-      try {
-        await this.executeWithAdminAuth(client, async (c) => {
-          await c.from('paket_soal').upsert(payload, { onConflict: 'id' });
-        });
-      } catch (e) { }
-      return true;
+    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+    const clients = shards.length > 0 ? shards.map(s => s.client).filter(Boolean) : [window.supabaseClient].filter(Boolean);
+    await Promise.allSettled(clients.map(async (client) => {
+      await this.ensureAdminAuth(client);
+      await this.executeWithAdminAuth(client, async (c) => {
+        const { error } = await c.from('paket_soal').upsert(payload, { onConflict: 'id' });
+        if (error) throw error;
+      });
     }));
-
-    const okCount = results.filter(r => r.status === 'fulfilled' && r.value).length;
-    if (okCount === 0) {
-      const firstErr = results.find(r => r.status === 'rejected');
-      throw new Error((firstErr && firstErr.reason && firstErr.reason.message) || 'Gagal menyimpan status buka/tutup link ke Supabase.');
-    }
     return cfg;
   },
 
@@ -2624,7 +2631,7 @@ const DB = {
         try {
           const freshList = await this.getPaketList();
           if (Array.isArray(freshList) && freshList.length > 0) await this.syncPublicPaketCatalog(freshList);
-        } catch (e) { }
+        } catch (e) {}
         return insertPayload;
       }
       return await this.executeWithAdminAuth(window.supabaseClient, async (c) => {
@@ -2632,7 +2639,7 @@ const DB = {
         try {
           const freshList = await this.getPaketList();
           if (Array.isArray(freshList) && freshList.length > 0) await this.syncPublicPaketCatalog(freshList);
-        } catch (e) { }
+        } catch (e) {}
         return payload;
       });
     }
@@ -2663,32 +2670,93 @@ const DB = {
         try {
           const freshList = await this.getPaketList();
           await this.syncPublicPaketCatalog(freshList || []);
-        } catch (e) { }
+        } catch (e) {}
         return;
       }
       await doDelete(window.supabaseClient);
       try {
         const freshList = await this.getPaketList();
         await this.syncPublicPaketCatalog(freshList || []);
-      } catch (e) { }
+      } catch (e) {}
     }
   },
 
-  async getSoalByPaket(paketId) {
+  _soalMemoryCache: new Map(),
+
+  clearSoalCache(paketId = null) {
+    try {
+      if (paketId) {
+        const suffix = `_${paketId}`;
+        for (const k of Array.from(this._soalMemoryCache.keys())) {
+          if (k.endsWith(suffix)) this._soalMemoryCache.delete(k);
+        }
+        const toDel = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && k.startsWith('CBT_SOAL_CACHE_') && k.endsWith(suffix)) toDel.push(k);
+        }
+        toDel.forEach(k => sessionStorage.removeItem(k));
+      } else {
+        this._soalMemoryCache.clear();
+        const toDel = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && k.startsWith('CBT_SOAL_CACHE_')) toDel.push(k);
+        }
+        toDel.forEach(k => sessionStorage.removeItem(k));
+      }
+    } catch (e) {}
+  },
+
+  async getSoalByPaket(paketId, options = {}) {
     if (this.isLocal()) {
       this.initLocalData();
       const list = JSON.parse(localStorage.getItem('CBT_LOCAL_SOAL')) || [];
       return list
         .filter(s => s.paket_soal_id === paketId && s.id !== this.GURU_SYS_ROW_ID && s.id !== this.MASTER_SYS_ROW_ID && s.id !== this.PAKET_SYS_ROW_ID && s.id !== this.SETTINGS_SYS_ROW_ID && s.id !== this.PENGAWAS_SYS_ROW_ID && s.opsi_a !== '__CBT_SYS_GURU__' && s.opsi_a !== '__CBT_SYS_MASTER__' && s.opsi_a !== '__CBT_SYS_PAKET__' && s.opsi_a !== '__CBT_SYS_SETTINGS__' && s.opsi_a !== '__CBT_SYS_PENGAWAS__')
-        .sort((a, b) => a.nomor - b.nomor);
+        .sort((a,b) => a.nomor - b.nomor);
     } else {
+      const isAdminPage = /(admin|login-admin)(\.html)?/i.test(window.location.pathname || '');
+      const useCache = !isAdminPage && !(options && options.bypassCache);
+      const shardId = (window.getActiveSupabaseShardId && window.getActiveSupabaseShardId()) || 'default';
+      const cacheKey = `CBT_SOAL_CACHE_${shardId}_${paketId}`;
+      const SOAL_CACHE_TTL_MS = 20 * 60 * 1000;
+
+      if (useCache) {
+        const mem = this._soalMemoryCache.get(cacheKey);
+        if (mem && (Date.now() - mem.ts) < SOAL_CACHE_TTL_MS && Array.isArray(mem.data)) {
+          return mem.data.map(item => ({ ...item }));
+        }
+        try {
+          const raw = sessionStorage.getItem(cacheKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.ts && (Date.now() - parsed.ts) < SOAL_CACHE_TTL_MS && Array.isArray(parsed.data)) {
+              this._soalMemoryCache.set(cacheKey, parsed);
+              return parsed.data.map(item => ({ ...item }));
+            }
+          }
+        } catch (e) {}
+      }
+
       const { data, error } = await window.supabaseClient
         .from('soal')
         .select('*')
         .eq('paket_soal_id', paketId)
         .order('nomor', { ascending: true });
       if (error) throw error;
-      return (data || []).filter(s => s.id !== this.GURU_SYS_ROW_ID && s.id !== this.MASTER_SYS_ROW_ID && s.id !== this.PAKET_SYS_ROW_ID && s.id !== this.SETTINGS_SYS_ROW_ID && s.id !== this.PENGAWAS_SYS_ROW_ID && s.opsi_a !== '__CBT_SYS_GURU__' && s.opsi_a !== '__CBT_SYS_MASTER__' && s.opsi_a !== '__CBT_SYS_PAKET__' && s.opsi_a !== '__CBT_SYS_SETTINGS__' && s.opsi_a !== '__CBT_SYS_PENGAWAS__' && s.nomor !== -999 && s.nomor !== -998 && s.nomor !== -997 && s.nomor !== -996 && s.nomor !== -995);
+      const filtered = (data || []).filter(s => s.id !== this.GURU_SYS_ROW_ID && s.id !== this.MASTER_SYS_ROW_ID && s.id !== this.PAKET_SYS_ROW_ID && s.id !== this.SETTINGS_SYS_ROW_ID && s.id !== this.PENGAWAS_SYS_ROW_ID && s.opsi_a !== '__CBT_SYS_GURU__' && s.opsi_a !== '__CBT_SYS_MASTER__' && s.opsi_a !== '__CBT_SYS_PAKET__' && s.opsi_a !== '__CBT_SYS_SETTINGS__' && s.opsi_a !== '__CBT_SYS_PENGAWAS__' && s.nomor !== -999 && s.nomor !== -998 && s.nomor !== -997 && s.nomor !== -996 && s.nomor !== -995);
+
+      if (useCache && filtered.length > 0) {
+        const entry = { ts: Date.now(), data: filtered };
+        this._soalMemoryCache.set(cacheKey, entry);
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify(entry));
+        } catch (e) {
+          // Jika gambar Base64 melebihi kuota sessionStorage, memory cache tetap aktif mencegah double-fetch
+        }
+      }
+      return filtered;
     }
   },
 
@@ -2750,10 +2818,12 @@ const DB = {
           const firstErr = results.find(r => r.status === 'rejected')?.reason;
           if (firstErr) throw firstErr;
         }
+        this.clearSoalCache(insertPayload.paket_soal_id || null);
         return insertPayload;
       }
 
       await doSave(window.supabaseClient, insertPayload);
+      this.clearSoalCache(insertPayload.paket_soal_id || null);
       return insertPayload;
     }
   },
@@ -2774,9 +2844,11 @@ const DB = {
       };
       if (shards.length > 1) {
         await Promise.allSettled(shards.map(s => s.client && doDelete(s.client)));
+        this.clearSoalCache();
         return;
       }
       await doDelete(window.supabaseClient);
+      this.clearSoalCache();
     }
   },
 
@@ -2820,9 +2892,11 @@ const DB = {
 
       if (shards.length > 1) {
         await Promise.allSettled(shards.map(s => s.client && doBulk(s.client, preparedList)));
+        this.clearSoalCache();
         return preparedList;
       }
       await doBulk(window.supabaseClient, preparedList);
+      this.clearSoalCache();
       return preparedList;
     }
   },
@@ -2836,7 +2910,7 @@ const DB = {
       const hasil = JSON.parse(localStorage.getItem('CBT_LOCAL_HASIL')) || [];
       const peserta = JSON.parse(localStorage.getItem('CBT_LOCAL_PESERTA')) || [];
       const paket = JSON.parse(localStorage.getItem('CBT_LOCAL_PAKET')) || [];
-
+      
       // Mimic Joined Supabase results mapping
       return hasil.map(h => {
         const p = peserta.find(item => item.id === h.peserta_id);
@@ -2858,12 +2932,8 @@ const DB = {
       const isUnified = window.isUnifiedSupabaseMode && window.isUnifiedSupabaseMode();
 
       if (isUnified && shards.length > 1) {
-        // Tarik data seluruh hasil ujian dari ke-5 server secara paralel beserta nama mapel (paket_soal)
-        const results = await Promise.allSettled(shards.map(async (shard) => {
-          if (!shard.client) return [];
-          const { data, error } = await shard.client
-            .from('hasil_ujian')
-            .select(`
+        // Tarik data seluruh hasil ujian dari ke-5 server secara paralel (paginasi >1000 baris per server)
+        const hasilCols = `
               id,
               peserta_id,
               paket_soal_id,
@@ -2883,8 +2953,25 @@ const DB = {
                 id,
                 nama_paket
               )
-            `)
-            .order('nilai', { ascending: false });
+            `;
+        const results = await Promise.allSettled(shards.map(async (shard) => {
+          if (!shard.client) return [];
+          const fetchHasilFromClient = () => this._fetchAllSupabasePages(() =>
+            shard.client
+              .from('hasil_ujian')
+              .select(hasilCols)
+              .order('nilai', { ascending: false })
+              .order('id', { ascending: true })
+          );
+          let { data, error } = await fetchHasilFromClient();
+          if (error) {
+            await this.ensureAdminAuth(shard.client);
+            const retry = await fetchHasilFromClient();
+            if (!retry.error) {
+              data = retry.data;
+              error = null;
+            }
+          }
           if (error) {
             console.warn(`Gagal mengambil hasil ujian dari ${shard.name}:`, error);
             return [];
@@ -2907,9 +2994,10 @@ const DB = {
         return merged;
       }
 
-      const { data, error } = await window.supabaseClient
-        .from('hasil_ujian')
-        .select(`
+      const { data, error } = await this._fetchAllSupabasePages(() =>
+        window.supabaseClient
+          .from('hasil_ujian')
+          .select(`
           id,
           peserta_id,
           paket_soal_id,
@@ -2930,7 +3018,9 @@ const DB = {
             nama_paket
           )
         `)
-        .order('nilai', { ascending: false });
+          .order('nilai', { ascending: false })
+          .order('id', { ascending: true })
+      );
       if (error) throw error;
       const activeId = window.getActiveSupabaseShardId();
       const activeShard = shards.find(s => String(s.id) === String(activeId));
@@ -2965,7 +3055,7 @@ const DB = {
   async insertHasil(pesertaId, benar, salah, nilai, status, start, end, paketSoalId = null) {
     if (this.isLocal()) {
       const list = JSON.parse(localStorage.getItem('CBT_LOCAL_HASIL')) || [];
-
+      
       // Prevent duplicates per paket
       const exists = list.findIndex(h => h.peserta_id === pesertaId && (!paketSoalId || h.paket_soal_id === paketSoalId));
       const payload = {
@@ -2999,10 +3089,18 @@ const DB = {
         waktu_mulai: start,
         waktu_selesai: end
       };
+      // Cegah duplikat hasil jika siswa klik ganda atau jaringan sempat retry
+      try {
+        const existing = await this.checkExistingHasil(pesertaId, paketSoalId || null);
+        if (existing) return existing;
+      } catch (e) {}
+
       const { data, error } = await window.supabaseClient
         .from('hasil_ujian')
         .insert(insertPayload);
       if (error) {
+        // Jika sesi JWT siswa habis saat ujian panjang atau pakai Fallback Session, pulihkan otorisasi sebelum retry
+        await this.ensureAdminAuth(window.supabaseClient);
         return await this.executeWithAdminAuth(window.supabaseClient, async (c) => {
           const { data: retryData, error: retryErr } = await c.from('hasil_ujian').insert(insertPayload);
           if (retryErr) throw retryErr;
@@ -3193,10 +3291,10 @@ const DB = {
           const chunks = chunkArray(subsetIds, 100);
           for (const ids of chunks) {
             if (mode === 'reset_total') {
-              try { await c.from('hasil_ujian').delete().in('peserta_id', ids); } catch (e) { }
+              try { await c.from('hasil_ujian').delete().in('peserta_id', ids); } catch (e) {}
             }
             if (mode === 'sesi_aman' || mode === 'reset_total') {
-              try { await c.from('jawaban_peserta').delete().in('peserta_id', ids); } catch (e) { }
+              try { await c.from('jawaban_peserta').delete().in('peserta_id', ids); } catch (e) {}
             }
             const { error: uErr } = await c.from('peserta').update(pesertaPayloadWithToken).in('id', ids);
             if (uErr && this._isMissingSessionColError(uErr)) {
@@ -3205,10 +3303,10 @@ const DB = {
           }
         } else {
           if (mode === 'reset_total') {
-            try { await c.from('hasil_ujian').delete().neq('id', ZERO_UUID); } catch (e) { }
+            try { await c.from('hasil_ujian').delete().neq('id', ZERO_UUID); } catch (e) {}
           }
           if (mode === 'sesi_aman' || mode === 'reset_total') {
-            try { await c.from('jawaban_peserta').delete().neq('id', ZERO_UUID); } catch (e) { }
+            try { await c.from('jawaban_peserta').delete().neq('id', ZERO_UUID); } catch (e) {}
           }
           const { error: uErr } = await c.from('peserta').update(pesertaPayloadWithToken).neq('id', ZERO_UUID);
           if (uErr && this._isMissingSessionColError(uErr)) {
@@ -3487,7 +3585,9 @@ const DB = {
       if (mergeAll) {
         const results = await Promise.allSettled(shards.map(async (shard) => {
           if (!shard.client) return [];
-          const { data, error } = await shard.client.from('soal').select('*').order('nomor', { ascending: true });
+          const { data, error } = await this._fetchAllSupabasePages(() =>
+            shard.client.from('soal').select('*').order('nomor', { ascending: true }).order('id', { ascending: true })
+          );
           if (error) return [];
           return (data || []).filter(s => !isSys(s));
         }));
@@ -3502,10 +3602,13 @@ const DB = {
         return Array.from(byId.values()).sort((a, b) => (a.nomor || 0) - (b.nomor || 0));
       }
 
-      const { data, error } = await window.supabaseClient
-        .from('soal')
-        .select('*')
-        .order('nomor', { ascending: true });
+      const { data, error } = await this._fetchAllSupabasePages(() =>
+        window.supabaseClient
+          .from('soal')
+          .select('*')
+          .order('nomor', { ascending: true })
+          .order('id', { ascending: true })
+      );
       if (error) throw error;
       return (data || []).filter(s => !isSys(s));
     }
@@ -3726,7 +3829,9 @@ const DB = {
         const resArr = await Promise.allSettled(targetShards.map(async (sh) => {
           if (!sh.client) return [];
           await this.ensureAdminAuth(sh.client);
-          const { data, error } = await sh.client.from('jawaban_peserta').select('*');
+          const { data, error } = await this._fetchAllSupabasePages(() =>
+            sh.client.from('jawaban_peserta').select('*').order('id', { ascending: true })
+          );
           if (error || !Array.isArray(data)) return [];
           return data.map(row => ({
             ...row,
@@ -3887,33 +3992,33 @@ const DB = {
         await this.executeWithAdminAuth(sh.client, async (c) => {
           if (jurRows.length > 0) {
             if (opts.clearExisting) {
-              try { await c.from('jurusan').delete().neq('id', ZERO_UUID); } catch (e) { }
+              try { await c.from('jurusan').delete().neq('id', ZERO_UUID); } catch (e) {}
             }
             for (const row of jurRows) {
               try {
                 await c.from('jurusan').upsert(row, { onConflict: 'nama_jurusan' });
               } catch (e) {
-                try { await c.from('jurusan').insert(row); } catch (e2) { }
+                try { await c.from('jurusan').insert(row); } catch (e2) {}
               }
             }
           }
 
           if (klsRows.length > 0) {
             if (opts.clearExisting) {
-              try { await c.from('kelas').delete().neq('id', ZERO_UUID); } catch (e) { }
+              try { await c.from('kelas').delete().neq('id', ZERO_UUID); } catch (e) {}
             }
             for (const row of klsRows) {
               try {
                 await c.from('kelas').upsert(row, { onConflict: 'nama_kelas' });
               } catch (e) {
-                try { await c.from('kelas').insert(row); } catch (e2) { }
+                try { await c.from('kelas').insert(row); } catch (e2) {}
               }
             }
           }
 
           if (guruList.length > 0) {
             if (opts.clearExisting) {
-              try { await c.from('guru').delete().neq('id', ZERO_UUID); } catch (e) { }
+              try { await c.from('guru').delete().neq('id', ZERO_UUID); } catch (e) {}
             }
             for (const g of guruList) {
               try {
@@ -3928,9 +4033,9 @@ const DB = {
                   paket_ids: typeof g.paket_ids === 'string' ? g.paket_ids : JSON.stringify(g.paket_ids || []),
                   penugasan_mapel: typeof g.penugasan_mapel === 'string' ? g.penugasan_mapel : JSON.stringify(g.penugasan_mapel || [])
                 }, { onConflict: 'id' });
-              } catch (e) { }
+              } catch (e) {}
             }
-            try { await this._writeGuruToSysRow(c, guruList); } catch (e) { }
+            try { await this._writeGuruToSysRow(c, guruList); } catch (e) {}
           }
 
           if (s0) {
@@ -3944,24 +4049,24 @@ const DB = {
               acak_soal: s0.acak_soal !== undefined ? Boolean(s0.acak_soal) : true,
               updated_at: s0.updated_at || new Date().toISOString()
             };
-            try { await c.from('pengaturan_ujian').upsert(setPayload, { onConflict: 'id' }); } catch (e) { }
+            try { await c.from('pengaturan_ujian').upsert(setPayload, { onConflict: 'id' }); } catch (e) {}
             const sysSet = {
               ...setPayload,
               card_branding: backupData.card_branding || s0.card_branding || null
             };
-            try { await this._writeSettingsToSysRow(c, sysSet); } catch (e) { }
+            try { await this._writeSettingsToSysRow(c, sysSet); } catch (e) {}
           } else if (backupData.card_branding) {
             try {
               const curSys = (await this._readSettingsFromSysRow(c)) || {};
               await this._writeSettingsToSysRow(c, { ...curSys, card_branding: backupData.card_branding });
-            } catch (e) { }
+            } catch (e) {}
           }
 
           if (backupData.master_catalog) {
-            try { await this._writeMasterCatalogToSysRow(c, backupData.master_catalog); } catch (e) { }
+            try { await this._writeMasterCatalogToSysRow(c, backupData.master_catalog); } catch (e) {}
           }
           if (backupData.pengawas_registry) {
-            try { await this._writePengawasRegistryToSysRow(c, backupData.pengawas_registry); } catch (e) { }
+            try { await this._writePengawasRegistryToSysRow(c, backupData.pengawas_registry); } catch (e) {}
           }
         });
       }));
@@ -4005,10 +4110,10 @@ const DB = {
               for (const batch of chunkArr(delIds, 100)) {
                 await c.from('soal').delete().in('id', batch);
               }
-            } catch (e) { }
+            } catch (e) {}
 
             if (cleanPakets.length > 0) {
-              try { await c.from('paket_soal').delete().neq('id', ZERO_UUID).neq('id', this.PORTAL_CFG_PAKET_ID); } catch (e) { }
+              try { await c.from('paket_soal').delete().neq('id', ZERO_UUID).neq('id', this.PORTAL_CFG_PAKET_ID); } catch (e) {}
             }
           }
 
@@ -4017,7 +4122,7 @@ const DB = {
               const { error: pkErr } = await c.from('paket_soal').upsert(pkChunk, { onConflict: 'id' });
               if (pkErr) throw pkErr;
             }
-            try { await this._writePaketCatalogToSysRow(c, cleanPakets); } catch (e) { }
+            try { await this._writePaketCatalogToSysRow(c, cleanPakets); } catch (e) {}
           }
 
           // Cek paket yang tersedia di server ini untuk menjamin foreign key soal valid
@@ -4096,8 +4201,8 @@ const DB = {
         report(42, `Membersihkan peserta lama di ${targetShards.length} server sebelum membagi ulang...`);
         await Promise.allSettled(targetShards.map(async (sh) => {
           await this.executeWithAdminAuth(sh.client, async (c) => {
-            try { await c.from('jawaban_peserta').delete().neq('id', ZERO_UUID); } catch (e) { }
-            try { await c.from('hasil_ujian').delete().neq('id', ZERO_UUID); } catch (e) { }
+            try { await c.from('jawaban_peserta').delete().neq('id', ZERO_UUID); } catch (e) {}
+            try { await c.from('hasil_ujian').delete().neq('id', ZERO_UUID); } catch (e) {}
             const { data: oldPeserta } = await c.from('peserta').select('id');
             const oldIds = (oldPeserta || []).map(x => x.id).filter(Boolean);
             for (const idBatch of chunkArr(oldIds, 12)) {
@@ -4172,7 +4277,7 @@ const DB = {
                         }).eq('id', actualId);
                         try {
                           await c.rpc('update_peserta_password', { p_peserta_id: actualId, p_password: cleanPass });
-                        } catch (ePass) { }
+                        } catch (ePass) {}
                       } else {
                         throw cErr;
                       }
@@ -4323,7 +4428,7 @@ const DB_PHP = {
           wajib_exambrowser: res.wajib_exambrowser !== undefined ? Boolean(res.wajib_exambrowser) : Boolean(window.CBT_REQUIRE_EXAMBROWSER)
         };
       }
-    } catch (e) { }
+    } catch (e) {}
     return { portal_aktif: true, wajib_exambrowser: Boolean(window.CBT_REQUIRE_EXAMBROWSER) };
   },
 
@@ -4450,7 +4555,7 @@ const DB_PHP = {
 
   saveCardBranding(brandingObj) {
     const clean = { ...(brandingObj || {}), updated_at: new Date().toISOString() };
-    try { localStorage.setItem('CBT_CETAK_KARTU_BRANDING_V1', JSON.stringify(clean)); } catch (e) { }
+    try { localStorage.setItem('CBT_CETAK_KARTU_BRANDING_V1', JSON.stringify(clean)); } catch (e) {}
     return Promise.resolve(clean);
   },
 
@@ -4482,8 +4587,8 @@ const DB_PHP = {
 
   getHasilList() { return DB.api('getHasilList'); },
 
-  checkExistingHasil(pesertaId, paketSoalId = null) {
-    return DB.api('checkExistingHasil', { peserta_id: pesertaId, paket_soal_id: paketSoalId });
+  checkExistingHasil(pesertaId, paketSoalId = null) { 
+    return DB.api('checkExistingHasil', { peserta_id: pesertaId, paket_soal_id: paketSoalId }); 
   },
 
   insertHasil(pesertaId, benar, salah, nilai, status, start, end, paketSoalId = null) {

@@ -9,6 +9,9 @@ let proctorMasterJurusan = [];
 let proctorExamSettings = null;
 let proctorTokenTimer = null;
 let proctorAutoRefreshTimer = null;
+let proctorStaticCatalogLoaded = false;
+let isProctorRefreshing = false;
+let proctorLastAuthSyncMs = 0;
 
 // Pilihan Kelas / Ruang yang sedang diawasi guru di HP ini
 let selectedKelasSet = new Set();
@@ -194,14 +197,18 @@ function toggleProctorAutoRefresh(enabled) {
     proctorAutoRefreshTimer = null;
   }
   if (enabled) {
+    const intervalMs = 60000 + Math.floor(Math.random() * 6000);
     proctorAutoRefreshTimer = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       refreshProctorData(false);
-    }, 25000);
+    }, intervalMs);
   }
 }
 
 async function refreshProctorData(showSpin = false) {
+  if (isProctorRefreshing) return;
+  isProctorRefreshing = true;
+
   const icons = [
     document.getElementById('icon-proctor-refresh'),
     document.getElementById('icon-proctor-refresh-mobile')
@@ -209,59 +216,66 @@ async function refreshProctorData(showSpin = false) {
   if (showSpin) icons.forEach(ic => ic.classList.add('spin-anim'));
 
   try {
-    // Pastikan autentikasi seluruh 5 shard aktif sebelum menarik peserta gabungan lintas jurusan
-    await DB.ensureAllShardsAdminAuth();
+    // Autentikasi seluruh shard cukup saat muat awal, refresh manual, atau minimal jeda 10 menit
+    const needStaticCatalog = !proctorStaticCatalogLoaded || showSpin;
+    if (needStaticCatalog || (Date.now() - proctorLastAuthSyncMs > 10 * 60 * 1000)) {
+      await DB.ensureAllShardsAdminAuth();
+      proctorLastAuthSyncMs = Date.now();
+    }
 
     const [pesertaData, paketData, settingsData, masterCat, kelasTbl, jurusanTbl] = await Promise.all([
-      DB.getPesertaList({ forceAllShards: true }),
-      (typeof DB.getPaketList === 'function' ? DB.getPaketList().catch(() => []) : Promise.resolve([])),
+      DB.getPesertaList({ forceAllShards: true, lite: true }),
+      needStaticCatalog && typeof DB.getPaketList === 'function' ? DB.getPaketList().catch(() => []) : Promise.resolve(null),
       DB.getSettings().catch(() => null),
-      (typeof DB.getMasterCatalog === 'function' ? DB.getMasterCatalog().catch(() => null) : Promise.resolve(null)),
-      (typeof DB.getKelasList === 'function' ? DB.getKelasList().catch(() => []) : Promise.resolve([])),
-      (typeof DB.getJurusanList === 'function' ? DB.getJurusanList().catch(() => []) : Promise.resolve([]))
+      needStaticCatalog && typeof DB.getMasterCatalog === 'function' ? DB.getMasterCatalog().catch(() => null) : Promise.resolve(null),
+      needStaticCatalog && typeof DB.getKelasList === 'function' ? DB.getKelasList().catch(() => []) : Promise.resolve(null),
+      needStaticCatalog && typeof DB.getJurusanList === 'function' ? DB.getJurusanList().catch(() => []) : Promise.resolve(null)
     ]);
 
     proctorAllPeserta = Array.isArray(pesertaData) ? pesertaData : [];
-    proctorAllPaket = Array.isArray(paketData) ? paketData : [];
+    if (Array.isArray(paketData)) proctorAllPaket = paketData;
     if (settingsData) proctorExamSettings = settingsData;
 
-    // Gabungkan seluruh Master Kelas & Jurusan dari ke-5 server + Master Registry + Data Peserta agar 100% lengkap!
-    const kSet = new Set();
-    const jSet = new Set();
+    if (needStaticCatalog) {
+      proctorStaticCatalogLoaded = true;
+      // Gabungkan seluruh Master Kelas & Jurusan dari ke-5 server + Master Registry + Data Peserta agar 100% lengkap!
+      const kSet = new Set();
+      const jSet = new Set();
 
-    if (masterCat) {
-      (masterCat.kelas || []).forEach(k => { if (k) kSet.add(String(k).trim().toUpperCase()); });
-      (masterCat.jurusan || []).forEach(j => { if (j) jSet.add(String(j).trim().toUpperCase()); });
+      if (masterCat) {
+        (masterCat.kelas || []).forEach(k => { if (k) kSet.add(String(k).trim().toUpperCase()); });
+        (masterCat.jurusan || []).forEach(j => { if (j) jSet.add(String(j).trim().toUpperCase()); });
+      }
+      (kelasTbl || []).forEach(k => {
+        const n = String(k?.nama_kelas || k?.nama || '').trim().toUpperCase();
+        if (n) kSet.add(n);
+      });
+      (jurusanTbl || []).forEach(j => {
+        const n = String(j?.nama_jurusan || j?.nama || '').trim().toUpperCase();
+        if (n) jSet.add(n);
+      });
+      proctorAllPeserta.forEach(p => {
+        const k = String(p.kelas || '').trim().toUpperCase();
+        const j = String(p.jurusan || '').trim().toUpperCase();
+        if (k) kSet.add(k);
+        if (j) jSet.add(j);
+      });
+
+      // Normalisasi duplikat alias AKUNTANSI -> AKL di filter jurusan bila AKL sudah ada
+      if (jSet.has('AKL') && jSet.has('AKUNTANSI')) {
+        jSet.delete('AKUNTANSI');
+      }
+
+      proctorMasterKelas = Array.from(kSet)
+        .filter(k => k && k !== 'SEMUA' && !k.startsWith('TINGKAT:'))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      proctorMasterJurusan = Array.from(jSet)
+        .filter(j => j && j !== 'SEMUA')
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      renderKelasPickerButtons();
     }
-    (kelasTbl || []).forEach(k => {
-      const n = String(k?.nama_kelas || k?.nama || '').trim().toUpperCase();
-      if (n) kSet.add(n);
-    });
-    (jurusanTbl || []).forEach(j => {
-      const n = String(j?.nama_jurusan || j?.nama || '').trim().toUpperCase();
-      if (n) jSet.add(n);
-    });
-    proctorAllPeserta.forEach(p => {
-      const k = String(p.kelas || '').trim().toUpperCase();
-      const j = String(p.jurusan || '').trim().toUpperCase();
-      if (k) kSet.add(k);
-      if (j) jSet.add(j);
-    });
-
-    // Normalisasi duplikat alias AKUNTANSI -> AKL di filter jurusan bila AKL sudah ada
-    if (jSet.has('AKL') && jSet.has('AKUNTANSI')) {
-      jSet.delete('AKUNTANSI');
-    }
-
-    proctorMasterKelas = Array.from(kSet)
-      .filter(k => k && k !== 'SEMUA' && !k.startsWith('TINGKAT:'))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-    proctorMasterJurusan = Array.from(jSet)
-      .filter(j => j && j !== 'SEMUA')
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-    renderKelasPickerButtons();
     renderProctorActiveMapelBanner();
     renderWatchedStudents();
   } catch (err) {
@@ -270,8 +284,8 @@ async function refreshProctorData(showSpin = false) {
     if (loadBox) {
       loadBox.innerHTML = `<span class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>Gagal memuat data peserta. Tekan tombol Refresh di kanan atas.</span>`;
     }
-    try { renderProctorActiveMapelBanner(); } catch (e) {}
   } finally {
+    isProctorRefreshing = false;
     if (showSpin && icons.length > 0) setTimeout(() => icons.forEach(ic => ic.classList.remove('spin-anim')), 300);
   }
 }
@@ -672,16 +686,7 @@ function renderKelasPickerButtons() {
 
   if (syncBadge) {
     const shardCount = (window.getSupabaseShards && window.getSupabaseShards().length) || 1;
-    const degraded = (window.getDegradedSupabaseShards && window.getDegradedSupabaseShards()) || [];
-    if (degraded.length > 0 && shardCount > 1) {
-      const okCount = Math.max(0, shardCount - degraded.length);
-      const downNames = degraded.map(d => d.name || `Server ${d.id}`).join(', ');
-      syncBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning text-wrap text-start';
-      syncBadge.innerText = `${kelasCounts.size} Kelas • ${proctorMasterJurusan.length} Jurusan • ${proctorAllPeserta.length} Siswa (${okCount}/${shardCount} Server aktif; gangguan: ${downNames})`;
-    } else {
-      syncBadge.className = 'badge bg-success-subtle text-success border border-success-subtle text-wrap text-start';
-      syncBadge.innerText = `${kelasCounts.size} Kelas • ${proctorMasterJurusan.length} Jurusan • ${proctorAllPeserta.length} Siswa (${shardCount} Server)`;
-    }
+    syncBadge.innerText = `${kelasCounts.size} Kelas • ${proctorMasterJurusan.length} Jurusan • ${proctorAllPeserta.length} Siswa (${shardCount} Server)`;
   }
 
   // Render chip filter Jurusan
