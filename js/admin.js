@@ -607,6 +607,9 @@ async function refreshAllData() {
     if (!isGuruMode() && typeof DB.syncPublicPaketCatalog === 'function' && allPaketUnfiltered.length > 0) {
       DB.syncPublicPaketCatalog(allPaketUnfiltered).catch(() => { });
     }
+    if (!isGuruMode() && typeof updateAdminShardHealthNotice === 'function') {
+      updateAdminShardHealthNotice();
+    }
   } catch (err) {
     console.error("Gagal refreshAllData:", err);
   }
@@ -636,9 +639,30 @@ function initAdminShardSelector() {
       </option>
     `).join('');
     selector.innerHTML = opts;
+    updateAdminShardHealthNotice();
   } else {
     wrapper.style.display = 'none';
   }
+}
+
+function updateAdminShardHealthNotice() {
+  const wrapper = document.getElementById('admin-shard-selector-wrapper');
+  if (!wrapper) return;
+  let noticeEl = document.getElementById('admin-shard-health-notice');
+  const degraded = (window.getDegradedSupabaseShards && window.getDegradedSupabaseShards()) || [];
+  if (degraded.length === 0) {
+    if (noticeEl) noticeEl.remove();
+    return;
+  }
+  if (!noticeEl) {
+    noticeEl = document.createElement('div');
+    noticeEl.id = 'admin-shard-health-notice';
+    noticeEl.className = 'mt-2 p-2 rounded-2 bg-warning bg-opacity-25 border border-warning text-warning small';
+    noticeEl.style.fontSize = '0.72rem';
+    wrapper.appendChild(noticeEl);
+  }
+  const names = degraded.map(d => d.name || `Server ${d.id}`).join(', ');
+  noticeEl.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Server tidak merespons:</strong> ${names}. Data server lain tetap tampil.`;
 }
 
 // Handler ketika admin mengganti server database aktif

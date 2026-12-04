@@ -99,6 +99,180 @@
   // -------------------------------------------------------------
   // 4. Mode Supabase (Multi-Shard hingga 5 Akun / Proyek)
   // -------------------------------------------------------------
+  const SHARD_HEALTH_KEY = 'CBT_SUPABASE_SHARD_HEALTH_V1';
+  const SHARD_COOLDOWN_MS = 25000;
+  const shardHealthMemory = {};
+
+  function readShardHealthStore() {
+    try {
+      const raw = sessionStorage.getItem(SHARD_HEALTH_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function writeShardHealthStore(store) {
+    try {
+      sessionStorage.setItem(SHARD_HEALTH_KEY, JSON.stringify(store));
+    } catch (e) {}
+  }
+
+  function getShardHealthRecord(shardId) {
+    const key = String(shardId);
+    if (!shardHealthMemory[key]) {
+      const stored = readShardHealthStore()[key];
+      shardHealthMemory[key] = (stored && typeof stored === 'object')
+        ? { downUntil: Number(stored.downUntil) || 0, reason: stored.reason || '', name: stored.name || '' }
+        : { downUntil: 0, reason: '', name: '' };
+    }
+    return shardHealthMemory[key];
+  }
+
+  function markShardDown(shardId, shardName, reason) {
+    const key = String(shardId);
+    const now = Date.now();
+    const prev = getShardHealthRecord(key);
+    const wasDown = prev.downUntil > now;
+    const next = { downUntil: now + SHARD_COOLDOWN_MS, reason: reason || 'timeout', name: shardName || `Server ${key}` };
+    shardHealthMemory[key] = next;
+    const store = readShardHealthStore();
+    store[key] = next;
+    writeShardHealthStore(store);
+    if (!wasDown) {
+      console.warn(`[CBT Shard ${key}] ${next.name} tidak merespons (${next.reason}). Dilewati sementara selama ${Math.round(SHARD_COOLDOWN_MS / 1000)}d agar server lain tetap lancar.`);
+    }
+  }
+
+  function markShardHealthy(shardId) {
+    const key = String(shardId);
+    const rec = getShardHealthRecord(key);
+    if (rec.downUntil > 0 || rec.reason) {
+      shardHealthMemory[key] = { downUntil: 0, reason: '', name: rec.name || '' };
+      const store = readShardHealthStore();
+      delete store[key];
+      writeShardHealthStore(store);
+    }
+  }
+
+  window.isSupabaseShardHealthy = function (shardId) {
+    if (shardId === undefined || shardId === null || shardId === 'all') return true;
+    const rec = getShardHealthRecord(shardId);
+    return !(rec && rec.downUntil > Date.now());
+  };
+
+  window.getDegradedSupabaseShards = function () {
+    const now = Date.now();
+    const shards = window.CBT_VALID_SHARDS || [];
+    const degraded = [];
+    shards.forEach(s => {
+      const rec = getShardHealthRecord(s.id);
+      if (rec && rec.downUntil > now) {
+        degraded.push({ id: s.id, name: s.name, reason: rec.reason || 'timeout', until: rec.downUntil });
+      }
+    });
+    return degraded;
+  };
+
+  window.resetSupabaseShardHealth = function (shardId) {
+    if (shardId !== undefined && shardId !== null) {
+      markShardHealthy(shardId);
+      return;
+    }
+    Object.keys(shardHealthMemory).forEach(k => delete shardHealthMemory[k]);
+    try { sessionStorage.removeItem(SHARD_HEALTH_KEY); } catch (e) {}
+  };
+
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('online', () => {
+      window.resetSupabaseShardHealth();
+    });
+  }
+
+  function buildTimeoutResponse(shardName, reason) {
+    const msg = `Network timeout: ${shardName} ${reason || 'tidak merespons'}`;
+    return new Response(JSON.stringify({
+      code: 'TIMEOUT',
+      message: msg,
+      msg: msg,
+      error: 'timeout',
+      error_description: msg
+    }), {
+      status: 408,
+      statusText: 'Request Timeout',
+      headers: { 'Content-Type': 'application/json' }
+    });
+  }
+
+  function createShardResilientFetch(shardId, shardName, totalShards) {
+    const baseFetch = (typeof window !== 'undefined' && typeof window.fetch === 'function')
+      ? window.fetch.bind(window)
+      : fetch;
+    const enableCooldown = totalShards > 1;
+
+    return async function resilientShardFetch(input, init) {
+      if (enableCooldown && !window.isSupabaseShardHealthy(shardId)) {
+        return buildTimeoutResponse(shardName, 'sedang gangguan (cooldown)');
+      }
+
+      const reqUrl = typeof input === 'string' ? input : (input && input.url) ? String(input.url) : '';
+      const method = String((init && init.method) || (input && typeof input === 'object' && input.method) || 'GET').toUpperCase();
+      const isAuthReq = reqUrl.includes('/auth/v1/');
+      const isReadOrAuth = isAuthReq || method === 'GET' || method === 'HEAD';
+      const timeoutMs = enableCooldown ? (isReadOrAuth ? 6000 : 12000) : (isReadOrAuth ? 10000 : 15000);
+
+      const controller = new AbortController();
+      const upstreamSignal = (init && init.signal) || (input && typeof input === 'object' && input.signal) || null;
+      let abortedByCaller = false;
+
+      if (upstreamSignal) {
+        if (upstreamSignal.aborted) {
+          abortedByCaller = true;
+          controller.abort();
+        } else {
+          upstreamSignal.addEventListener('abort', () => {
+            abortedByCaller = true;
+            controller.abort();
+          }, { once: true });
+        }
+      }
+
+      let timedOut = false;
+      const timerId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+
+      try {
+        const nextInit = { ...(init || {}), signal: controller.signal };
+        const res = await baseFetch(input, nextInit);
+        clearTimeout(timerId);
+
+        if (res && (res.status === 502 || res.status === 503 || res.status === 504 || res.status === 540 || (res.status >= 520 && res.status <= 524))) {
+          if (enableCooldown) {
+            markShardDown(shardId, shardName, `HTTP ${res.status}`);
+            return buildTimeoutResponse(shardName, `HTTP ${res.status}`);
+          }
+        } else if (res && res.status < 500) {
+          markShardHealthy(shardId);
+        }
+        return res;
+      } catch (err) {
+        clearTimeout(timerId);
+        if (abortedByCaller) {
+          throw err;
+        }
+        const reason = timedOut ? `timeout >${Math.round(timeoutMs / 1000)}d` : (err && err.message ? err.message : 'network error');
+        if (enableCooldown) {
+          markShardDown(shardId, shardName, reason);
+        }
+        return buildTimeoutResponse(shardName, reason);
+      }
+    };
+  }
+
   const validShards = [];
   const pathNow = window.location.pathname || '';
   const isAdminPage = /(admin|login-admin)(\.html)?/i.test(pathNow);
@@ -107,20 +281,25 @@
   const SHARD_ID_KEY = isAdminPage ? 'CBT_ADMIN_ACTIVE_SHARD_ID' : (isPengawasPage ? 'CBT_PENGAWAS_ACTIVE_SHARD_ID' : 'CBT_PESERTA_ACTIVE_SHARD_ID');
   const SHARD_NAME_KEY = isAdminPage ? 'CBT_ADMIN_ACTIVE_SHARD_NAME' : (isPengawasPage ? 'CBT_PENGAWAS_ACTIVE_SHARD_NAME' : 'CBT_PESERTA_ACTIVE_SHARD_NAME');
 
+  const activeShardEntries = shardsConfig.filter(s => s && s.url && s.key && s.url.trim() !== '' && s.key.trim() !== '');
+  const totalConfiguredShards = activeShardEntries.length;
+
   if (shardsConfig.length > 0) {
     shardsConfig.forEach((shard, index) => {
       if (shard && shard.url && shard.key && shard.url.trim() !== '' && shard.key.trim() !== '') {
         const cUrl = cleanSupabaseUrl(shard.url);
         const cKey = shard.key.trim();
         const sId = shard.id || (index + 1);
+        const sName = shard.name || `Server ${index + 1}`;
         let clientInstance = null;
         if (window.supabase) {
           try {
+            const resilientFetch = createShardResilientFetch(sId, sName, totalConfiguredShards);
             const clientOpts = isAdminPage
-              ? { auth: { storageKey: `cbt_admin_shard_${sId}`, persistSession: true } }
+              ? { auth: { storageKey: `cbt_admin_shard_${sId}`, persistSession: true }, global: { fetch: resilientFetch } }
               : isPengawasPage
-                ? { auth: { storageKey: `cbt_pengawas_shard_${sId}`, storage: window.sessionStorage, persistSession: true } }
-                : { auth: { storageKey: `cbt_peserta_shard_${sId}`, storage: window.sessionStorage, persistSession: true } };
+                ? { auth: { storageKey: `cbt_pengawas_shard_${sId}`, storage: window.sessionStorage, persistSession: true }, global: { fetch: resilientFetch } }
+                : { auth: { storageKey: `cbt_peserta_shard_${sId}`, storage: window.sessionStorage, persistSession: true }, global: { fetch: resilientFetch } };
             clientInstance = window.supabase.createClient(cUrl, cKey, clientOpts);
           } catch (err) {
             console.error(`Gagal menginisialisasi Supabase Shard [${sId}]:`, err);
@@ -128,7 +307,7 @@
         }
         validShards.push({
           id: sId,
-          name: shard.name || `Server ${index + 1}`,
+          name: sName,
           url: cUrl,
           key: cKey,
           client: clientInstance
@@ -142,9 +321,10 @@
     let clientInstance = null;
     if (window.supabase) {
       try {
+        const resilientFetch = createShardResilientFetch(1, 'Server Utama', 1);
         const clientOpts = isAdminPage
-          ? { auth: { storageKey: 'cbt_admin_shard_1', persistSession: true } }
-          : { auth: { storageKey: 'cbt_peserta_shard_1', storage: window.sessionStorage, persistSession: true } };
+          ? { auth: { storageKey: 'cbt_admin_shard_1', persistSession: true }, global: { fetch: resilientFetch } }
+          : { auth: { storageKey: 'cbt_peserta_shard_1', storage: window.sessionStorage, persistSession: true }, global: { fetch: resilientFetch } };
         clientInstance = window.supabase.createClient(defaultUrl, defaultKey, clientOpts);
       } catch (err) {
         console.error("Gagal menginisialisasi default Supabase client:", err);

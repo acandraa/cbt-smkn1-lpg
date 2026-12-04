@@ -431,7 +431,11 @@ const DB = {
     if (this.isLocal() || this.isPhp()) return true;
     const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
     if (shards.length > 1) {
-      await Promise.allSettled(shards.map(s => s.client ? this.ensureAdminAuth(s.client) : Promise.resolve(false)));
+      await Promise.allSettled(shards.map(s => {
+        if (!s.client) return Promise.resolve(false);
+        if (window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(s.id)) return Promise.resolve(false);
+        return this.ensureAdminAuth(s.client);
+      }));
       if (window.setActiveSupabaseShard) window.setActiveSupabaseShard('all');
       return true;
     }
@@ -1583,7 +1587,21 @@ const DB = {
       } catch (e) { }
 
       // Baca juga dari baris registri sistem (selalu dapat diakses lintas shard walau tabel pengaturan_ujian kosong / terkena RLS)
-      const sysData = await this._readSettingsFromSysRow(window.supabaseClient);
+      let sysData = await this._readSettingsFromSysRow(window.supabaseClient);
+
+      // Jika shard utama gagal/kosong (misal sedang gangguan), coba baca pengaturan dari shard lain yang sehat
+      if (!tableData && !sysData) {
+        const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+        for (const s of shards) {
+          if (!s.client || s.client === window.supabaseClient) continue;
+          if (window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(s.id)) continue;
+          const alt = await this._readSettingsFromSysRow(s.client);
+          if (alt) {
+            sysData = alt;
+            break;
+          }
+        }
+      }
 
       if (tableData && sysData) {
         const tMs = tableData.updated_at ? new Date(tableData.updated_at).getTime() : 0;
@@ -1746,8 +1764,10 @@ const DB = {
             .from('peserta')
             .select('*')
             .order('created_at', { ascending: false });
-          // Jika terkena RLS atau belum terautentikasi di shard ini, auto-auth lalu coba ulang
-          if (error || (options && options.forceAllShards && (!data || data.length === 0))) {
+          // Jika terkena RLS atau belum terautentikasi di shard ini, auto-auth lalu coba ulang (kecuali jika shard sedang timeout/gangguan)
+          const isTimeoutErr = Boolean(error && (error.code === 'TIMEOUT' || String(error.message || '').toLowerCase().includes('network timeout')));
+          const shardHealthy = !(window.isSupabaseShardHealthy && !window.isSupabaseShardHealthy(shard.id));
+          if (!isTimeoutErr && shardHealthy && (error || (options && options.forceAllShards && (!data || data.length === 0)))) {
             await this.ensureAdminAuth(shard.client);
             const retry = await shard.client
               .from('peserta')
