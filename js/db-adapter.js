@@ -814,10 +814,18 @@ const DB = {
     });
   },
 
-  async syncPublicPaketCatalog(paketList = []) {
+  async syncPublicPaketCatalog(paketList = [], options = {}) {
     const list = Array.isArray(paketList) ? paketList.filter(p => p && p.id && !this._isPortalCfgPaket(p)) : [];
     if (list.length === 0) return [];
     if (this.isLocal()) return list;
+
+    try {
+      const sig = JSON.stringify(list.map(p => [p.id, p.nama_paket, p.jurusan, p.kelas, p.jadwal_mulai, p.jadwal_selesai]));
+      if (!(options && options.force) && sessionStorage.getItem('CBT_SYNC_PAKET_SIG') === sig) {
+        return list;
+      }
+      sessionStorage.setItem('CBT_SYNC_PAKET_SIG', sig);
+    } catch (e) {}
 
     const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
     if (shards.length > 1) {
@@ -897,7 +905,7 @@ const DB = {
   },
 
   // Sinkronisasi daftar master kelas & jurusan dari Panel Admin agar halaman publik daftar-guru.html 100% seragam
-  async syncMasterCatalog(kelasNames = [], jurusanNames = []) {
+  async syncMasterCatalog(kelasNames = [], jurusanNames = [], options = {}) {
     const cleanKelas = Array.from(new Set(
       (kelasNames || []).flatMap(x => String(x || '').split(',')).map(s => s.trim().toUpperCase())
         .filter(s => s && s !== 'SEMUA' && !s.startsWith('TINGKAT:'))
@@ -914,6 +922,14 @@ const DB = {
       localStorage.setItem('CBT_LOCAL_MASTER_CATALOG', JSON.stringify(catalog));
       return catalog;
     }
+
+    try {
+      const sig = JSON.stringify(catalog);
+      if (!(options && options.force) && sessionStorage.getItem('CBT_SYNC_MASTER_SIG') === sig) {
+        return catalog;
+      }
+      sessionStorage.setItem('CBT_SYNC_MASTER_SIG', sig);
+    } catch (e) {}
 
     const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
     if (shards.length > 1) {
@@ -1050,10 +1066,17 @@ const DB = {
     const primaryClient = (shards[0] && shards[0].client) || window.supabaseClient;
     if (!primaryClient) return [];
 
-    // 1. Baca dari baris registri sistem di tabel soal (mendukung penuh field jurusan_diampu & kelas_diampu tanpa perlu alter SQL)
+    // 1. Baca dari baris registri sistem di shard utama dulu (hemat 4 query bila sudah ada), baru fallback ke shard lain jika kosong
     const mapByUser = new Map();
-    if (shards.length > 1) {
-      const results = await Promise.allSettled(shards.map(s => this._readGuruFromSysRow(s.client)));
+    const sysListPrimary = await this._readGuruFromSysRow(primaryClient);
+    (sysListPrimary || []).forEach(g => {
+      const key = (g.username || g.id || '').toLowerCase();
+      if (key && !mapByUser.has(key)) {
+        mapByUser.set(key, g);
+      }
+    });
+    if (mapByUser.size === 0 && shards.length > 1) {
+      const results = await Promise.allSettled(shards.slice(1).map(s => this._readGuruFromSysRow(s.client)));
       results.forEach(r => {
         if (r.status === 'fulfilled' && Array.isArray(r.value)) {
           r.value.forEach(g => {
@@ -1062,14 +1085,6 @@ const DB = {
               mapByUser.set(key, g);
             }
           });
-        }
-      });
-    } else {
-      const sysList = await this._readGuruFromSysRow(primaryClient);
-      (sysList || []).forEach(g => {
-        const key = (g.username || g.id || '').toLowerCase();
-        if (key && !mapByUser.has(key)) {
-          mapByUser.set(key, g);
         }
       });
     }
@@ -1270,6 +1285,15 @@ const DB = {
       const isUnified = window.isUnifiedSupabaseMode && window.isUnifiedSupabaseMode();
 
       if (isUnified && shards.length > 1) {
+        const primaryClient = shards[0] && shards[0].client;
+        if (primaryClient) {
+          try {
+            const { data: pData, error: pErr } = await primaryClient.from('kelas').select('*').order('nama_kelas', { ascending: true });
+            if (!pErr && Array.isArray(pData) && pData.length > 0) {
+              return pData;
+            }
+          } catch (e) {}
+        }
         const results = await Promise.allSettled(
           shards.map(s => s.client && s.client.from('kelas').select('*').order('nama_kelas', { ascending: true }))
         );
@@ -1420,6 +1444,15 @@ const DB = {
       const isUnified = window.isUnifiedSupabaseMode && window.isUnifiedSupabaseMode();
 
       if (isUnified && shards.length > 1) {
+        const primaryClient = shards[0] && shards[0].client;
+        if (primaryClient) {
+          try {
+            const { data: pData, error: pErr } = await primaryClient.from('jurusan').select('*').order('nama_jurusan', { ascending: true });
+            if (!pErr && Array.isArray(pData) && pData.length > 0) {
+              return pData;
+            }
+          } catch (e) {}
+        }
         const results = await Promise.allSettled(
           shards.map(s => s.client && s.client.from('jurusan').select('*').order('nama_jurusan', { ascending: true }))
         );
@@ -2393,6 +2426,19 @@ const DB = {
       const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
       const isUnified = window.isUnifiedSupabaseMode && window.isUnifiedSupabaseMode();
       if (isUnified && shards.length > 1) {
+        const primaryClient = shards[0] && shards[0].client;
+        if (primaryClient) {
+          try {
+            const { data: pData, error: pErr } = await primaryClient
+              .from('paket_soal')
+              .select('*')
+              .order('created_at', { ascending: false });
+            if (!pErr && Array.isArray(pData)) {
+              const filteredPrimary = pData.filter(p => !this._isPortalCfgPaket(p));
+              if (filteredPrimary.length > 0) return filteredPrimary;
+            }
+          } catch (e) {}
+        }
         const results = await Promise.allSettled(shards.map(async (shard) => {
           if (!shard.client) return [];
           const { data, error } = await shard.client
@@ -2913,7 +2959,8 @@ const DB = {
   // -------------------------------------------------------------
   // HARI EXAM RESULTS (HASIL UJIAN)
   // -------------------------------------------------------------
-  async getHasilList() {
+  async getHasilList(options = {}) {
+    const useLite = Boolean(options && options.lite);
     if (this.isLocal()) {
       this.initLocalData();
       const hasil = JSON.parse(localStorage.getItem('CBT_LOCAL_HASIL')) || [];
@@ -2939,10 +2986,9 @@ const DB = {
     } else {
       const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
       const isUnified = window.isUnifiedSupabaseMode && window.isUnifiedSupabaseMode();
-
-      if (isUnified && shards.length > 1) {
-        // Tarik data seluruh hasil ujian dari ke-5 server secara paralel (paginasi >1000 baris per server)
-        const hasilCols = `
+      const hasilCols = useLite
+        ? 'id, peserta_id, paket_soal_id, jumlah_benar, jumlah_salah, nilai, status_kelulusan, waktu_selesai'
+        : `
               id,
               peserta_id,
               paket_soal_id,
@@ -2963,6 +3009,9 @@ const DB = {
                 nama_paket
               )
             `;
+
+      if (isUnified && shards.length > 1) {
+        // Tarik data seluruh hasil ujian dari ke-5 server secara paralel (paginasi >1000 baris per server)
         const results = await Promise.allSettled(shards.map(async (shard) => {
           if (!shard.client) return [];
           const fetchHasilFromClient = () => this._fetchAllSupabasePages(() =>
@@ -3006,27 +3055,7 @@ const DB = {
       const { data, error } = await this._fetchAllSupabasePages(() =>
         window.supabaseClient
           .from('hasil_ujian')
-          .select(`
-          id,
-          peserta_id,
-          paket_soal_id,
-          jumlah_benar,
-          jumlah_salah,
-          nilai,
-          status_kelulusan,
-          waktu_selesai,
-          peserta:peserta_id (
-            id,
-            username,
-            nama_lengkap,
-            kelas,
-            jurusan
-          ),
-          paket_soal:paket_soal_id (
-            id,
-            nama_paket
-          )
-        `)
+          .select(hasilCols)
           .order('nilai', { ascending: false })
           .order('id', { ascending: true })
       );
@@ -3326,6 +3355,142 @@ const DB = {
     }));
 
     return { ok: true, mode };
+  },
+
+  /**
+   * Atur/reset password login peserta secara massal (1-klik untuk seluruh peserta atau subset terfilter).
+   * @param {Array<Object>} pesertaList Daftar objek peserta ({ id, username, _shardId })
+   * @param {'same_as_username'|'custom'} mode
+   * @param {string} customPassword
+   * @param {Function|null} onProgress
+   */
+  async bulkUpdatePesertaPasswords(pesertaList, mode = 'same_as_username', customPassword = '', onProgress = null) {
+    const items = Array.isArray(pesertaList) ? pesertaList.filter(p => p && p.id && p.username) : [];
+    if (items.length === 0) return { ok: true, updated: 0, failed: 0 };
+
+    const cleanCustom = String(customPassword || '').trim();
+    if (mode === 'custom' && !cleanCustom) {
+      throw new Error('Password seragam tidak boleh kosong.');
+    }
+
+    const report = (done, total) => {
+      if (typeof onProgress === 'function') onProgress(done, total);
+    };
+
+    if (this.isLocal()) {
+      const list = JSON.parse(localStorage.getItem('CBT_LOCAL_PESERTA')) || [];
+      const mapById = new Map(list.map(x => [String(x.id), x]));
+      let updated = 0;
+      for (const p of items) {
+        const cleanUser = String(p.username || '').trim().replace(/\s+/g, '').toLowerCase();
+        const newPass = mode === 'same_as_username' ? cleanUser : cleanCustom;
+        const target = mapById.get(String(p.id));
+        if (target && newPass) {
+          target.password_hash = await this.sha256(newPass);
+          target.password_plain = newPass;
+          target.password = newPass;
+          updated++;
+        }
+      }
+      localStorage.setItem('CBT_LOCAL_PESERTA', JSON.stringify(list));
+      report(items.length, items.length);
+      return { ok: true, updated, failed: items.length - updated };
+    }
+
+    if (this.isPhp()) {
+      let updated = 0;
+      let failed = 0;
+      for (let i = 0; i < items.length; i++) {
+        const p = items[i];
+        const cleanUser = String(p.username || '').trim().replace(/\s+/g, '').toLowerCase();
+        const newPass = mode === 'same_as_username' ? cleanUser : cleanCustom;
+        try {
+          await DB_PHP.editPesertaProfile(p.id, {}, newPass);
+          updated++;
+        } catch (e) {
+          failed++;
+        }
+        report(i + 1, items.length);
+      }
+      return { ok: true, updated, failed };
+    }
+
+    // Mode Supabase (Single atau Multi-Shard)
+    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+    const byShardKey = new Map();
+    items.forEach(p => {
+      const sKey = p._shardId ? String(p._shardId) : 'default';
+      if (!byShardKey.has(sKey)) byShardKey.set(sKey, []);
+      byShardKey.get(sKey).push(p);
+    });
+
+    const chunkArr = (arr, size) => {
+      const out = [];
+      for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+      return out;
+    };
+
+    let done = 0;
+    let updated = 0;
+    let failed = 0;
+
+    await Promise.allSettled(Array.from(byShardKey.entries()).map(async ([sKey, group]) => {
+      const client = sKey !== 'default'
+        ? this.getClientForShard(sKey)
+        : ((shards[0] && shards[0].client) || window.supabaseClient);
+      if (!client) {
+        failed += group.length;
+        done += group.length;
+        report(done, items.length);
+        return;
+      }
+
+      await this.ensureAdminAuth(client);
+      for (const wave of chunkArr(group, 8)) {
+        await Promise.allSettled(wave.map(async (p) => {
+          const cleanUser = String(p.username || '').trim().replace(/\s+/g, '').toLowerCase();
+          const newPass = mode === 'same_as_username' ? cleanUser : cleanCustom;
+          if (!newPass) {
+            failed++;
+            done++;
+            report(done, items.length);
+            return;
+          }
+          try {
+            await this.executeWithAdminAuth(client, async (c) => {
+              const passHash = await this.sha256(newPass);
+              const { error: uErr } = await c
+                .from('peserta')
+                .update({ password_hash: passHash, password_plain: newPass })
+                .eq('id', p.id);
+              if (uErr && String(uErr.message || '').toLowerCase().includes('password_plain')) {
+                const { error: uErr2 } = await c
+                  .from('peserta')
+                  .update({ password_hash: passHash })
+                  .eq('id', p.id);
+                if (uErr2) throw uErr2;
+              } else if (uErr) {
+                throw uErr;
+              }
+
+              const { error: rpcErr } = await c.rpc('update_peserta_password', {
+                p_peserta_id: p.id,
+                p_password: newPass
+              });
+              if (rpcErr) throw rpcErr;
+            });
+            updated++;
+          } catch (e) {
+            failed++;
+          } finally {
+            done++;
+            report(done, items.length);
+          }
+        }));
+      }
+    }));
+
+    return { ok: true, updated, failed };
   },
 
   // -------------------------------------------------------------
@@ -4202,6 +4367,7 @@ const DB = {
 
     // Map usernameLower -> { pesertaId, shardIndex, client } untuk keperluan restore hasil & jawaban
     const restoredPesertaMap = new Map();
+    const passwordStats = { fromPlain: 0, fromHash: 0, fromDefault: 0 };
 
     if (opts.restorePeserta) {
       const pesertaSource = Array.isArray(backupData.peserta) ? backupData.peserta : [];
@@ -4260,6 +4426,14 @@ const DB = {
                   preserveHash = backupHash;
                   cleanPass = opts.defaultPassword;
                 }
+              }
+
+              if (preserveHash) {
+                passwordStats.fromHash++;
+              } else if (rawPlain) {
+                passwordStats.fromPlain++;
+              } else {
+                passwordStats.fromDefault++;
               }
 
               const cleanNama = String(p.nama_lengkap || cleanUser).trim();
@@ -4322,7 +4496,8 @@ const DB = {
                       password_plain: null
                     }).eq('id', actualId);
                     if (hErr) {
-                      await c.from('peserta').update({ password_hash: preserveHash }).eq('id', actualId);
+                      const { error: hErr2 } = await c.from('peserta').update({ password_hash: preserveHash }).eq('id', actualId);
+                      if (hErr2) throw hErr2;
                     }
                   }
 
@@ -4446,7 +4621,7 @@ const DB = {
     }
 
     report(100, 'Pemulihan & pembagian ke seluruh server selesai!');
-    return { ok: true, shardReports };
+    return { ok: true, shardReports, passwordStats };
   }
 };
 
@@ -4679,6 +4854,142 @@ const DB_PHP = {
       }));
     }
     return { ok: true, mode };
+  },
+
+  /**
+   * Atur/reset password login peserta secara massal (1-klik untuk seluruh peserta atau subset terfilter).
+   * @param {Array<Object>} pesertaList Daftar objek peserta ({ id, username, _shardId })
+   * @param {'same_as_username'|'custom'} mode
+   * @param {string} customPassword
+   * @param {Function|null} onProgress
+   */
+  async bulkUpdatePesertaPasswords(pesertaList, mode = 'same_as_username', customPassword = '', onProgress = null) {
+    const items = Array.isArray(pesertaList) ? pesertaList.filter(p => p && p.id && p.username) : [];
+    if (items.length === 0) return { ok: true, updated: 0, failed: 0 };
+
+    const cleanCustom = String(customPassword || '').trim();
+    if (mode === 'custom' && !cleanCustom) {
+      throw new Error('Password seragam tidak boleh kosong.');
+    }
+
+    const report = (done, total) => {
+      if (typeof onProgress === 'function') onProgress(done, total);
+    };
+
+    if (this.isLocal()) {
+      const list = JSON.parse(localStorage.getItem('CBT_LOCAL_PESERTA')) || [];
+      const mapById = new Map(list.map(x => [String(x.id), x]));
+      let updated = 0;
+      for (const p of items) {
+        const cleanUser = String(p.username || '').trim().replace(/\s+/g, '').toLowerCase();
+        const newPass = mode === 'same_as_username' ? cleanUser : cleanCustom;
+        const target = mapById.get(String(p.id));
+        if (target && newPass) {
+          target.password_hash = await this.sha256(newPass);
+          target.password_plain = newPass;
+          target.password = newPass;
+          updated++;
+        }
+      }
+      localStorage.setItem('CBT_LOCAL_PESERTA', JSON.stringify(list));
+      report(items.length, items.length);
+      return { ok: true, updated, failed: items.length - updated };
+    }
+
+    if (this.isPhp()) {
+      let updated = 0;
+      let failed = 0;
+      for (let i = 0; i < items.length; i++) {
+        const p = items[i];
+        const cleanUser = String(p.username || '').trim().replace(/\s+/g, '').toLowerCase();
+        const newPass = mode === 'same_as_username' ? cleanUser : cleanCustom;
+        try {
+          await DB_PHP.editPesertaProfile(p.id, {}, newPass);
+          updated++;
+        } catch (e) {
+          failed++;
+        }
+        report(i + 1, items.length);
+      }
+      return { ok: true, updated, failed };
+    }
+
+    // Mode Supabase (Single atau Multi-Shard)
+    const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+    const byShardKey = new Map();
+    items.forEach(p => {
+      const sKey = p._shardId ? String(p._shardId) : 'default';
+      if (!byShardKey.has(sKey)) byShardKey.set(sKey, []);
+      byShardKey.get(sKey).push(p);
+    });
+
+    const chunkArr = (arr, size) => {
+      const out = [];
+      for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+      return out;
+    };
+
+    let done = 0;
+    let updated = 0;
+    let failed = 0;
+
+    await Promise.allSettled(Array.from(byShardKey.entries()).map(async ([sKey, group]) => {
+      const client = sKey !== 'default'
+        ? this.getClientForShard(sKey)
+        : ((shards[0] && shards[0].client) || window.supabaseClient);
+      if (!client) {
+        failed += group.length;
+        done += group.length;
+        report(done, items.length);
+        return;
+      }
+
+      await this.ensureAdminAuth(client);
+      for (const wave of chunkArr(group, 8)) {
+        await Promise.allSettled(wave.map(async (p) => {
+          const cleanUser = String(p.username || '').trim().replace(/\s+/g, '').toLowerCase();
+          const newPass = mode === 'same_as_username' ? cleanUser : cleanCustom;
+          if (!newPass) {
+            failed++;
+            done++;
+            report(done, items.length);
+            return;
+          }
+          try {
+            await this.executeWithAdminAuth(client, async (c) => {
+              const passHash = await this.sha256(newPass);
+              const { error: uErr } = await c
+                .from('peserta')
+                .update({ password_hash: passHash, password_plain: newPass })
+                .eq('id', p.id);
+              if (uErr && String(uErr.message || '').toLowerCase().includes('password_plain')) {
+                const { error: uErr2 } = await c
+                  .from('peserta')
+                  .update({ password_hash: passHash })
+                  .eq('id', p.id);
+                if (uErr2) throw uErr2;
+              } else if (uErr) {
+                throw uErr;
+              }
+
+              const { error: rpcErr } = await c.rpc('update_peserta_password', {
+                p_peserta_id: p.id,
+                p_password: newPass
+              });
+              if (rpcErr) throw rpcErr;
+            });
+            updated++;
+          } catch (e) {
+            failed++;
+          } finally {
+            done++;
+            report(done, items.length);
+          }
+        }));
+      }
+    }));
+
+    return { ok: true, updated, failed };
   },
 
   getJawabanList(pesertaId) { return DB.api('getJawabanList', { peserta_id: pesertaId }); },

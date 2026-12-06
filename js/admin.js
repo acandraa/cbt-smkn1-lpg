@@ -39,6 +39,25 @@ let passRateChart = null;
 // Live Monitoring state
 let autoRefreshTimer = null;
 let selectedMonitoringKelas = "";
+let lastDashboardSyncMs = 0;
+
+function hydrateHasilRelations(hasilList) {
+  const list = Array.isArray(hasilList) ? hasilList : [];
+  const pesertaById = new Map((allPeserta || []).map(p => [String(p.id), p]));
+  const paketById = new Map((allPaketUnfiltered || []).map(pk => [String(pk.id), pk]));
+  list.forEach(h => {
+    if ((!h.nama_mapel || h.nama_mapel === 'Umum') && h.paket_soal_id && paketById.has(String(h.paket_soal_id))) {
+      const matchedPaket = paketById.get(String(h.paket_soal_id));
+      if (matchedPaket && matchedPaket.nama_paket) {
+        h.nama_mapel = matchedPaket.nama_paket;
+      }
+    }
+    if ((!h.peserta || !h.peserta.kelas) && h.peserta_id && pesertaById.has(String(h.peserta_id))) {
+      h.peserta = pesertaById.get(String(h.peserta_id));
+    }
+  });
+  return list;
+}
 
 document.addEventListener("DOMContentLoaded", async () => {
   // Initialize Modals
@@ -547,8 +566,8 @@ async function refreshAllData() {
 
   try {
     const [pesertaRes, hasilRes, guruRes, paketRes, jurRes, klsRes] = await Promise.all([
-      DB.getPesertaList(),
-      DB.getHasilList(),
+      DB.getPesertaList({ lite: true }),
+      DB.getHasilList({ lite: true }),
       DB.getGuruList(),
       DB.getPaketList(),
       DB.getJurusanList(),
@@ -556,26 +575,13 @@ async function refreshAllData() {
     ]);
 
     allPeserta = pesertaRes || [];
-    allHasil = hasilRes || [];
-    allGuru = guruRes || [];
     allPaketUnfiltered = paketRes || [];
     allPaket = allPaketUnfiltered;
+    allHasil = hydrateHasilRelations(hasilRes || []);
+    allGuru = guruRes || [];
     allJurusan = jurRes || [];
     allKelas = klsRes || [];
-
-    // Backfill nama_mapel & relasi peserta pada allHasil agar pengelompokan per kelas selalu konsisten
-    const pesertaById = new Map((allPeserta || []).map(p => [String(p.id), p]));
-    (allHasil || []).forEach(h => {
-      if ((!h.nama_mapel || h.nama_mapel === 'Umum') && h.paket_soal_id && Array.isArray(allPaketUnfiltered)) {
-        const matchedPaket = allPaketUnfiltered.find(pk => String(pk.id) === String(h.paket_soal_id));
-        if (matchedPaket && matchedPaket.nama_paket) {
-          h.nama_mapel = matchedPaket.nama_paket;
-        }
-      }
-      if ((!h.peserta || !h.peserta.kelas) && h.peserta_id && pesertaById.has(String(h.peserta_id))) {
-        h.peserta = pesertaById.get(String(h.peserta_id));
-      }
-    });
+    lastDashboardSyncMs = Date.now();
 
     // Render komponen langsung dari memory cache dengan tetap mempertahankan filter kelas/jurusan/mapel aktif!
     renderDashboardStatsView();
@@ -1044,10 +1050,10 @@ function toggleAutoRefresh(enabled) {
   if (enabled && activeTab === 'dashboard') {
     autoRefreshTimer = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      if (activeTab === 'dashboard') {
+      if (activeTab === 'dashboard' && (Date.now() - lastDashboardSyncMs) >= 60000) {
         loadDashboardStats(false);
       }
-    }, 45000);
+    }, 90000);
   }
 }
 
@@ -1059,29 +1065,27 @@ async function loadDashboardStats(showIndicator = false) {
   if (showIndicator && icon) icon.classList.add('spin-animation');
 
   try {
-    const useLite = !showIndicator && Array.isArray(allPeserta) && allPeserta.length > 0;
     const prevPassById = new Map();
-    if (useLite) {
-      allPeserta.forEach(p => {
-        if (p && p.id && (p.password || p.password_plain)) {
-          prevPassById.set(String(p.id), p.password || p.password_plain);
-        }
-      });
-    }
+    (allPeserta || []).forEach(p => {
+      if (p && p.id && (p.password || p.password_plain)) {
+        prevPassById.set(String(p.id), p.password || p.password_plain);
+      }
+    });
 
     const [pesertaList, hasilList] = await Promise.all([
-      DB.getPesertaList(useLite ? { lite: true } : {}),
-      DB.getHasilList()
+      DB.getPesertaList({ lite: true }),
+      DB.getHasilList({ lite: true })
     ]);
 
     allPeserta = (pesertaList || []).map(p => {
-      if (useLite && p && p.id && !p.password && prevPassById.has(String(p.id))) {
+      if (p && p.id && !p.password && prevPassById.has(String(p.id))) {
         const cachedPass = prevPassById.get(String(p.id));
         return { ...p, password: cachedPass, password_plain: cachedPass };
       }
       return p;
     });
-    allHasil = hasilList || [];
+    allHasil = hydrateHasilRelations(hasilList || []);
+    lastDashboardSyncMs = Date.now();
 
     renderDashboardStatsView();
   } catch (err) {
@@ -1585,12 +1589,20 @@ async function handleProctorResetSesi(pesertaId, nama) {
 function onResetSemuaModeChange() {
   const checkedMode = document.querySelector('input[name="rad-reset-semua-mode"]:checked')?.value || 'sesi_aman';
   const confirmBox = document.getElementById('box-reset-total-confirm');
+  const bulkPassBox = document.getElementById('box-reset-bulk-password');
   if (confirmBox) {
     if (checkedMode === 'reset_total') {
       confirmBox.classList.remove('d-none');
       setTimeout(() => document.getElementById('inp-reset-total-keyword')?.focus(), 50);
     } else {
       confirmBox.classList.add('d-none');
+    }
+  }
+  if (bulkPassBox) {
+    if (checkedMode === 'bulk_password') {
+      bulkPassBox.classList.remove('d-none');
+    } else {
+      bulkPassBox.classList.add('d-none');
     }
   }
 }
@@ -1704,6 +1716,28 @@ async function openResetSemuaPesertaModal(source = 'peserta') {
           </div>
         </label>
 
+        <!-- Opsi 4: Atur / Reset Password Login Massal -->
+        <label class="d-flex align-items-start gap-2 p-2 px-3 mb-2 border border-primary border-opacity-50 rounded-3 bg-primary-subtle bg-opacity-10 shadow-sm" style="cursor: pointer;" for="rad-reset-mode-bulk-pass">
+          <input class="form-check-input mt-1 flex-shrink-0" type="radio" name="rad-reset-semua-mode" id="rad-reset-mode-bulk-pass" value="bulk_password" onchange="onResetSemuaModeChange()">
+          <div class="small">
+            <div class="fw-bold text-primary">4. Atur / Reset Password Login Massal <span class="badge bg-primary ms-1">Perbaiki Login Sekaligus</span></div>
+            <div class="text-muted" style="font-size: 0.78rem;">Memperbarui password login seluruh peserta (atau yang difilter) sekaligus tanpa perlu edit satu per satu. Jawaban &amp; nilai tetap aman.</div>
+          </div>
+        </label>
+
+        <div id="box-reset-bulk-password" class="d-none mt-2 p-2 px-3 rounded-3 bg-light border border-primary-subtle small">
+          <div class="fw-bold text-dark mb-1">Pilih Pola Password Baru:</div>
+          <div class="form-check mb-1">
+            <input class="form-check-input" type="radio" name="rad-bulk-pass-type" id="rad-bulk-pass-username" value="same_as_username" checked onchange="document.getElementById('inp-bulk-custom-pass').disabled = true;">
+            <label class="form-check-label fw-semibold" for="rad-bulk-pass-username">Samakan dengan Username masing-masing siswa</label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="rad-bulk-pass-type" id="rad-bulk-pass-custom" value="custom" onchange="document.getElementById('inp-bulk-custom-pass').disabled = false; document.getElementById('inp-bulk-custom-pass').focus();">
+            <label class="form-check-label fw-semibold" for="rad-bulk-pass-custom">Gunakan Password Seragam untuk semua siswa terpilih</label>
+          </div>
+          <input type="text" id="inp-bulk-custom-pass" class="form-control form-control-sm" placeholder="Ketik password seragam (misal: 123456)..." value="123456" disabled autocomplete="off">
+        </div>
+
         <div id="box-reset-total-confirm" class="d-none mt-2 p-2 rounded-3 bg-danger-subtle border border-danger text-center">
           <div class="small fw-bold text-danger mb-1">Ketik kata <span class="badge bg-danger">RESET</span> untuk mengonfirmasi penghapusan nilai:</div>
           <input type="text" id="inp-reset-total-keyword" class="form-control form-control-sm text-center fw-bold text-uppercase mx-auto"
@@ -1727,17 +1761,70 @@ async function openResetSemuaPesertaModal(source = 'peserta') {
           return false;
         }
       }
+      if (mode === 'bulk_password') {
+        const passType = document.querySelector('input[name="rad-bulk-pass-type"]:checked')?.value || 'same_as_username';
+        const customPass = (document.getElementById('inp-bulk-custom-pass')?.value || '').trim();
+        if (passType === 'custom' && !customPass) {
+          Swal.showValidationMessage('Ketik password seragam terlebih dahulu!');
+          return false;
+        }
+        return { mode, scope, passType, customPass };
+      }
       return { mode, scope };
     }
   });
 
   if (!result.isConfirmed || !result.value) return;
 
-  const { mode, scope } = result.value;
+  const { mode, scope, passType, customPass } = result.value;
+  const targetList = (scope === 'filtered' && subsetList.length > 0) ? subsetList : (allPeserta || []);
   const targetIds = (scope === 'filtered' && subsetList.length > 0)
     ? subsetList.map(p => p.id)
     : null;
   const affectedCount = targetIds ? targetIds.length : totalCount;
+
+  if (mode === 'bulk_password') {
+    Swal.fire({
+      title: 'Mengatur Password Peserta...',
+      html: `<div class="small text-muted mb-2" id="bulk-pass-msg">Memperbarui password untuk <strong>${affectedCount} peserta</strong>...</div>
+             <div class="progress" style="height:10px;"><div id="bulk-pass-bar" class="progress-bar bg-primary progress-bar-striped progress-bar-animated" style="width:5%"></div></div>`,
+      allowOutsideClick: false,
+      showConfirmButton: false
+    });
+
+    try {
+      const bulkRes = await DB.bulkUpdatePesertaPasswords(targetList, passType, customPass, (done, total) => {
+        const pct = total > 0 ? Math.max(5, Math.round((done / total) * 100)) : 100;
+        const msgEl = document.getElementById('bulk-pass-msg');
+        const barEl = document.getElementById('bulk-pass-bar');
+        if (msgEl) msgEl.innerHTML = `Memperbarui password peserta (${done}/${total})...`;
+        if (barEl) barEl.style.width = `${pct}%`;
+      });
+
+      await loadPeserta();
+      await loadDashboardStats(true);
+
+      const passDesc = passType === 'same_as_username'
+        ? 'Password setiap siswa disamakan dengan <strong>Username</strong> masing-masing.'
+        : `Password seluruh siswa terpilih diatur menjadi <code>${escapeHtml(customPass)}</code>.`;
+
+      Swal.fire({
+        icon: bulkRes.failed > 0 && bulkRes.updated === 0 ? 'error' : 'success',
+        title: 'Pengaturan Password Massal Selesai!',
+        html: `
+          <div class="text-center small">
+            <p class="mb-2 fw-semibold text-success"><i class="bi bi-check-circle-fill me-1"></i> ${bulkRes.updated} Peserta Diperbarui${bulkRes.failed > 0 ? ` (${bulkRes.failed} gagal)` : ''}</p>
+            <p class="text-muted mb-0">${passDesc}</p>
+          </div>
+        `,
+        confirmButtonColor: '#0d6efd',
+        confirmButtonText: 'Selesai'
+      });
+    } catch (err) {
+      Swal.fire('Gagal Mengatur Password', err.message || 'Terjadi kesalahan.', 'error');
+    }
+    return;
+  }
 
   Swal.fire({
     title: 'Mereset Data Peserta...',
@@ -2443,7 +2530,20 @@ function populateKelasDropdowns() {
 
 async function loadPeserta() {
   try {
-    allPeserta = await DB.getPesertaList();
+    const prevPassById = new Map();
+    (allPeserta || []).forEach(p => {
+      if (p && p.id && (p.password || p.password_plain)) {
+        prevPassById.set(String(p.id), p.password || p.password_plain);
+      }
+    });
+    const list = await DB.getPesertaList({ lite: true });
+    allPeserta = (list || []).map(p => {
+      if (p && p.id && !p.password && prevPassById.has(String(p.id))) {
+        const cachedPass = prevPassById.get(String(p.id));
+        return { ...p, password: cachedPass, password_plain: cachedPass };
+      }
+      return p;
+    });
     populateJurusanDropdowns();
     populateKelasDropdowns();
     filterPesertaList(true);
@@ -5457,7 +5557,8 @@ async function openCetakKartuModal() {
     }).catch(() => {});
   }
 
-  if (!allPeserta || allPeserta.length === 0) {
+  const needsFullPass = !allPeserta || allPeserta.length === 0 || allPeserta.every(p => p && p.password_plain === undefined);
+  if (needsFullPass) {
     try {
       allPeserta = await DB.getPesertaList();
       populateJurusanDropdowns();
@@ -5615,6 +5716,21 @@ async function cetakKartuSiswa(pesertaId, mode = 'direct') {
     return;
   }
 
+  let studentForCard = p;
+  if (p.password_plain === undefined && !p.password && typeof DB.isLocal === 'function' && !DB.isLocal() && !DB.isPhp()) {
+    try {
+      const c = DB.getClientForShard(p._shardId || null);
+      if (c) {
+        const { data: pFull } = await c.from('peserta').select('password_plain').eq('id', p.id).maybeSingle();
+        if (pFull && pFull.password_plain) {
+          studentForCard = { ...p, password: pFull.password_plain, password_plain: pFull.password_plain };
+          p.password = pFull.password_plain;
+          p.password_plain = pFull.password_plain;
+        }
+      }
+    } catch (e) {}
+  }
+
   let savedBrand = getSavedCetakBrandingSync();
   if (!savedBrand && typeof DB.getCardBranding === 'function') {
     try { savedBrand = await DB.getCardBranding(); } catch (e) {}
@@ -5636,7 +5752,7 @@ async function cetakKartuSiswa(pesertaId, mode = 'direct') {
     customPass: '123456'
   };
 
-  renderAndPrintCards([p], opt, mode);
+  renderAndPrintCards([studentForCard], opt, mode);
 }
 
 function generatePrintCardsHtml(students, opt) {
@@ -8688,20 +8804,9 @@ function populateHasilFilterDropdowns() {
 
 async function loadHasil() {
   try {
-    const rawHasil = await DB.getHasilList();
-    const pesertaById = new Map((allPeserta || []).map(p => [String(p.id), p]));
-    // Backfill nama_mapel & relasi peserta terlebih dahulu sebelum difilter
-    (rawHasil || []).forEach(h => {
-      if ((!h.nama_mapel || h.nama_mapel === 'Umum') && h.paket_soal_id && Array.isArray(allPaketUnfiltered)) {
-        const matchedPaket = allPaketUnfiltered.find(pk => String(pk.id) === String(h.paket_soal_id));
-        if (matchedPaket && matchedPaket.nama_paket) {
-          h.nama_mapel = matchedPaket.nama_paket;
-        }
-      }
-      if ((!h.peserta || !h.peserta.kelas) && h.peserta_id && pesertaById.has(String(h.peserta_id))) {
-        h.peserta = pesertaById.get(String(h.peserta_id));
-      }
-    });
+    const canUseLite = !isGuruMode() && Array.isArray(allPeserta) && allPeserta.length > 0;
+    const rawHasil = await DB.getHasilList(canUseLite ? { lite: true } : {});
+    hydrateHasilRelations(rawHasil || []);
     allHasil = isGuruMode()
       ? (rawHasil || []).filter(h => isHasilAllowedForGuru(h))
       : (rawHasil || []);
@@ -10279,6 +10384,9 @@ async function openRestoreAndDistributeModal(backupObj, modalTitle = 'Restore Ba
   const hasilArr = Array.isArray(d.hasil_ujian) ? d.hasil_ujian : [];
   const jwbArr = Array.isArray(d.jawaban_peserta) ? d.jawaban_peserta : [];
   const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+  const plainPassCount = pesertaArr.filter(p => String(p?.password_plain || p?.password || '').trim() !== '').length;
+  const hashOnlyCount = pesertaArr.filter(p => String(p?.password_plain || p?.password || '').trim() === '' && /^[a-f0-9]{64}$/i.test(String(p?.password_hash || '').trim())).length;
+  const noPassCount = Math.max(0, pesertaArr.length - plainPassCount - hashOnlyCount);
 
   const ask = await Swal.fire({
     title: modalTitle,
@@ -10295,6 +10403,10 @@ async function openRestoreAndDistributeModal(backupObj, modalTitle = 'Restore Ba
             <div class="col-4">🏫 Kelas/Jur: <strong class="text-dark">${klsArr.length}/${jurArr.length}</strong></div>
             <div class="col-4">🏆 Hasil/Jwb: <strong class="text-dark">${hasilArr.length}/${jwbArr.length}</strong></div>
           </div>
+          ${pesertaArr.length > 0 ? `
+          <div class="mt-2 pt-2 border-top text-muted" style="font-size: 0.76rem;">
+            🔑 Password di file: <strong class="text-success">${plainPassCount} teks asli</strong> • <strong class="text-primary">${hashOnlyCount} hash terjaga</strong>${noPassCount > 0 ? ` • <strong class="text-danger">${noPassCount} pakai Pass Cadangan</strong>` : ''}
+          </div>` : ''}
         </div>
 
         <div class="fw-bold text-dark mb-1"><i class="bi bi-check2-square text-primary me-1"></i>Pilih Data yang Akan Dipulihkan ke Semua Server:</div>
@@ -10427,10 +10539,14 @@ async function openRestoreAndDistributeModal(backupObj, modalTitle = 'Restore Ba
     });
 
     const reports = (res && Array.isArray(res.shardReports)) ? res.shardReports : [];
+    const pStats = (res && res.passwordStats) ? res.passwordStats : null;
     const totalOk = reports.reduce((s, r) => s + (r.pesertaOk || 0), 0);
     const totalFail = reports.reduce((s, r) => s + (r.pesertaFail || 0), 0);
 
     let reportHtml = `<p class="small text-muted mb-2">Seluruh data terpilih telah dipulihkan &amp; disinkronkan ke <strong>${Math.max(1, reports.length)} server</strong> sekaligus.</p>`;
+    if (pStats && restoreOptions.restorePeserta) {
+      reportHtml += `<p class="small mb-2 text-muted">Password dipulihkan: <strong class="text-success">${pStats.fromPlain || 0} teks asli</strong>, <strong class="text-primary">${pStats.fromHash || 0} hash terjaga</strong>, <strong class="text-warning">${pStats.fromDefault || 0} cadangan</strong>.</p>`;
+    }
     if (reports.length > 0 && restoreOptions.restorePeserta) {
       reportHtml += `
         <div class="table-responsive text-start small">

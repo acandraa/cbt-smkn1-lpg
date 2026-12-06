@@ -145,6 +145,15 @@ INSERT INTO public.pengaturan_ujian (id, durasi_menit, jam_tombol_selesai, passi
 VALUES (1, 60, NULL, 60.00, 'CBT123', false, true)
 ON CONFLICT (id) DO NOTHING;
 
+-- Performance Indexes (mempercepat query admin, login, soal, hasil & mengurangi CPU Supabase)
+CREATE INDEX IF NOT EXISTS idx_peserta_username_lower ON public.peserta (LOWER(username));
+CREATE INDEX IF NOT EXISTS idx_peserta_status ON public.peserta (status_ujian);
+CREATE INDEX IF NOT EXISTS idx_peserta_kelas_jurusan ON public.peserta (jurusan, kelas);
+CREATE INDEX IF NOT EXISTS idx_soal_paket_nomor ON public.soal (paket_soal_id, nomor);
+CREATE INDEX IF NOT EXISTS idx_hasil_peserta_paket ON public.hasil_ujian (peserta_id, paket_soal_id);
+CREATE INDEX IF NOT EXISTS idx_hasil_nilai ON public.hasil_ujian (nilai DESC);
+CREATE INDEX IF NOT EXISTS idx_jawaban_peserta_id ON public.jawaban_peserta (peserta_id);
+
 -- Trigger to automatically flag admin users in public.admins
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
