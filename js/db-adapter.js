@@ -1962,6 +1962,8 @@ const DB = {
     if (this.isLocal()) {
       if (cleanPass) {
         cleanPayload.password_hash = await this.sha256(cleanPass);
+        cleanPayload.password_plain = cleanPass;
+        cleanPayload.password = cleanPass;
       }
       return await this.savePesertaLocal(id, cleanPayload);
     } else {
@@ -1994,12 +1996,19 @@ const DB = {
 
         if (cleanPass) {
           cleanPayload.password_hash = await this.sha256(cleanPass);
+          cleanPayload.password_plain = cleanPass;
         }
 
-        const { error: profileErr } = await c
+        let { error: profileErr } = await c
           .from('peserta')
           .update(cleanPayload)
           .eq('id', id);
+        if (profileErr && cleanPass && String(profileErr.message || '').toLowerCase().includes('password_plain')) {
+          const fallbackPayload = { ...cleanPayload };
+          delete fallbackPayload.password_plain;
+          const retryRes = await c.from('peserta').update(fallbackPayload).eq('id', id);
+          profileErr = retryRes.error;
+        }
         if (profileErr) throw profileErr;
 
         if (cleanPass) {
@@ -4203,7 +4212,9 @@ const DB = {
           await this.executeWithAdminAuth(sh.client, async (c) => {
             try { await c.from('jawaban_peserta').delete().neq('id', ZERO_UUID); } catch (e) {}
             try { await c.from('hasil_ujian').delete().neq('id', ZERO_UUID); } catch (e) {}
-            const { data: oldPeserta } = await c.from('peserta').select('id');
+            const { data: oldPeserta } = await this._fetchAllSupabasePages(() =>
+              c.from('peserta').select('id').order('id', { ascending: true })
+            );
             const oldIds = (oldPeserta || []).map(x => x.id).filter(Boolean);
             for (const idBatch of chunkArr(oldIds, 12)) {
               await Promise.allSettled(idBatch.map(pid => c.rpc('delete_peserta_user', { p_peserta_id: pid })));
@@ -4231,7 +4242,26 @@ const DB = {
           for (const wave of chunkArr(bucket.items, 6)) {
             await Promise.allSettled(wave.map(async (p) => {
               const cleanUser = String(p.username || '').trim().replace(/\s+/g, '').toLowerCase();
-              const cleanPass = String(p.password_plain || p.password || opts.defaultPassword).trim() || opts.defaultPassword;
+              const rawPlain = String(p.password_plain || p.password || '').trim();
+              const backupHash = String(p.password_hash || '').trim().toLowerCase();
+              let cleanPass = rawPlain || opts.defaultPassword;
+              let preserveHash = null;
+
+              if (/^[a-f0-9]{64}$/i.test(backupHash)) {
+                if (rawPlain) {
+                  const plainHash = (await this.sha256(rawPlain)).toLowerCase();
+                  if (plainHash !== backupHash) {
+                    // password_plain tidak sinkron dengan password_hash terakhir: pertahankan hash asli
+                    preserveHash = backupHash;
+                    cleanPass = opts.defaultPassword;
+                  }
+                } else {
+                  // Backup tidak menyimpan password_plain: pertahankan password_hash asli agar siswa tetap bisa login
+                  preserveHash = backupHash;
+                  cleanPass = opts.defaultPassword;
+                }
+              }
+
               const cleanNama = String(p.nama_lengkap || cleanUser).trim();
               const cleanJurusan = String(p.jurusan || '').trim();
               const cleanKelas = String(p.kelas || '').trim();
@@ -4264,11 +4294,11 @@ const DB = {
                       const { data: existing } = await c.from('peserta').select('id').ilike('username', cleanUser).maybeSingle();
                       if (existing && existing.id) {
                         actualId = existing.id;
-                        const passHash = await this.sha256(cleanPass);
+                        const passHash = preserveHash || (await this.sha256(cleanPass));
                         await c.from('peserta').update({
                           username: cleanUser,
                           password_hash: passHash,
-                          password_plain: cleanPass,
+                          password_plain: preserveHash ? null : cleanPass,
                           nama_lengkap: cleanNama,
                           jurusan: cleanJurusan,
                           kelas: cleanKelas,
@@ -4283,6 +4313,16 @@ const DB = {
                       }
                     } else {
                       throw cErr || new Error('Gagal membuat akun peserta');
+                    }
+                  }
+
+                  if (actualId && preserveHash) {
+                    const { error: hErr } = await c.from('peserta').update({
+                      password_hash: preserveHash,
+                      password_plain: null
+                    }).eq('id', actualId);
+                    if (hErr) {
+                      await c.from('peserta').update({ password_hash: preserveHash }).eq('id', actualId);
                     }
                   }
 
@@ -4686,15 +4726,32 @@ const DB_PHP = {
       const defPass = String(options.defaultPassword || '123456').trim() || '123456';
       for (const p of backupData.peserta) {
         try {
-          await DB_PHP.registerPeserta(
-            p.username,
-            p.password_plain || p.password || defPass,
-            p.nama_lengkap,
-            p.jurusan || '',
-            p.kelas || '',
-            p.ruang || '',
-            p.sesi || ''
-          );
+          const rawPlain = String(p.password_plain || p.password || '').trim();
+          const backupHash = String(p.password_hash || '').trim();
+          let passToSend = rawPlain || defPass;
+          let hashToSend = '';
+          if (backupHash) {
+            if (!rawPlain) {
+              passToSend = '';
+              hashToSend = backupHash;
+            } else if (/^[a-f0-9]{64}$/i.test(backupHash)) {
+              const plainHash = (await DB.sha256(rawPlain)).toLowerCase();
+              if (plainHash !== backupHash.toLowerCase()) {
+                passToSend = '';
+                hashToSend = backupHash;
+              }
+            }
+          }
+          await DB.api('registerPeserta', {
+            username: p.username,
+            password: passToSend,
+            password_hash: hashToSend,
+            nama_lengkap: p.nama_lengkap,
+            jurusan: p.jurusan || '',
+            kelas: p.kelas || '',
+            ruang: p.ruang || '',
+            sesi: p.sesi || ''
+          });
           okCount++;
         } catch (e) {
           failCount++;

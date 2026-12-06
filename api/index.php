@@ -699,8 +699,10 @@ try {
             requireAdmin();
             $username = strtolower((string)preg_replace('/\s+/', '', trim((string)($req['username'] ?? ''))));
             $pass     = trim((string)($req['password'] ?? ''));
+            $passHash = trim((string)($req['password_hash'] ?? ''));
             $nama     = trim((string)($req['nama_lengkap'] ?? ''));
-            if ($username === '' || $pass === '' || $nama === '') fail('Username, password, dan nama wajib diisi.');
+            if ($username === '' || ($pass === '' && $passHash === '') || $nama === '') fail('Username, password, dan nama wajib diisi.');
+            $finalHash = $pass !== '' ? password_hash($pass, PASSWORD_BCRYPT) : $passHash;
 
             $existing = fetchOne('SELECT id FROM peserta WHERE LOWER(TRIM(username)) = LOWER(?)', [$username]);
             if ($existing) {
@@ -708,7 +710,7 @@ try {
                 exec_sql(
                     'UPDATE peserta SET username = ?, password_hash = ?, nama_lengkap = ?, jurusan = ?, kelas = ?, ruang = ?, sesi = ? WHERE id = ?',
                     [
-                        $username, password_hash($pass, PASSWORD_BCRYPT), $nama,
+                        $username, $finalHash, $nama,
                         emptyToNull($req['jurusan'] ?? null), emptyToNull($req['kelas'] ?? null),
                         emptyToNull($req['ruang'] ?? null), emptyToNull($req['sesi'] ?? null),
                         $existingId,
@@ -722,7 +724,7 @@ try {
                 'INSERT INTO peserta (id, username, password_hash, nama_lengkap, jurusan, kelas, ruang, sesi, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
                 [
-                    $id, $username, password_hash($pass, PASSWORD_BCRYPT), $nama,
+                    $id, $username, $finalHash, $nama,
                     emptyToNull($req['jurusan'] ?? null), emptyToNull($req['kelas'] ?? null),
                     emptyToNull($req['ruang'] ?? null), emptyToNull($req['sesi'] ?? null),
                 ]

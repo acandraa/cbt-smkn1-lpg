@@ -286,9 +286,10 @@ BEGIN
   FROM public.peserta p
   WHERE u.id = p_peserta_id AND p.id = p_peserta_id;
 
-  -- Update password_hash & normalize username in public.peserta
+  -- Update password_hash, password_plain & normalize username in public.peserta
   UPDATE public.peserta
   SET password_hash = encode(digest(v_clean_pass, 'sha256'), 'hex'),
+      password_plain = v_clean_pass,
       username = LOWER(REGEXP_REPLACE(TRIM(username), '\s+', '', 'g'))
   WHERE id = p_peserta_id;
 END;

@@ -300,6 +300,12 @@ const Auth = {
           p_password: matchedPass
         });
       } catch (e) {}
+      if (!pesertaData.password_plain || String(pesertaData.password_plain).trim() !== matchedPass) {
+        try {
+          await client.from('peserta').update({ password_plain: matchedPass }).eq('id', pesertaData.id);
+          pesertaData.password_plain = matchedPass;
+        } catch (e) {}
+      }
 
       // Jika username lama mengandung huruf besar/spasi dan belum ujian, perbaiki auth.users.email menjadi huruf kecil
       if (pesertaData.username !== targetUsername && (!pesertaData.status_ujian || pesertaData.status_ujian === 'Belum Ujian')) {
