@@ -2763,13 +2763,45 @@ const DB = {
     } catch (e) {}
   },
 
+  _isSysSoalRow(s) {
+    if (!s) return true;
+    return (
+      s.id === this.GURU_SYS_ROW_ID ||
+      s.id === this.MASTER_SYS_ROW_ID ||
+      s.id === this.PAKET_SYS_ROW_ID ||
+      s.id === this.SETTINGS_SYS_ROW_ID ||
+      s.id === this.PENGAWAS_SYS_ROW_ID ||
+      s.opsi_a === '__CBT_SYS_GURU__' ||
+      s.opsi_a === '__CBT_SYS_MASTER__' ||
+      s.opsi_a === '__CBT_SYS_PAKET__' ||
+      s.opsi_a === '__CBT_SYS_SETTINGS__' ||
+      s.opsi_a === '__CBT_SYS_PENGAWAS__' ||
+      (typeof s.nomor === 'number' && s.nomor <= -990)
+    );
+  },
+
+  async _fetchSoalByPaketFromClient(client, paketId) {
+    const { data, error } = await this._fetchAllSupabasePages(
+      () => client
+        .from('soal')
+        .select('*')
+        .eq('paket_soal_id', paketId)
+        .order('nomor', { ascending: true })
+        .order('id', { ascending: true }),
+      500,
+      20
+    );
+    if (error) throw error;
+    return (data || []).filter(s => !this._isSysSoalRow(s));
+  },
+
   async getSoalByPaket(paketId, options = {}) {
     if (this.isLocal()) {
       this.initLocalData();
       const list = JSON.parse(localStorage.getItem('CBT_LOCAL_SOAL')) || [];
       return list
-        .filter(s => s.paket_soal_id === paketId && s.id !== this.GURU_SYS_ROW_ID && s.id !== this.MASTER_SYS_ROW_ID && s.id !== this.PAKET_SYS_ROW_ID && s.id !== this.SETTINGS_SYS_ROW_ID && s.id !== this.PENGAWAS_SYS_ROW_ID && s.opsi_a !== '__CBT_SYS_GURU__' && s.opsi_a !== '__CBT_SYS_MASTER__' && s.opsi_a !== '__CBT_SYS_PAKET__' && s.opsi_a !== '__CBT_SYS_SETTINGS__' && s.opsi_a !== '__CBT_SYS_PENGAWAS__')
-        .sort((a,b) => a.nomor - b.nomor);
+        .filter(s => s.paket_soal_id === paketId && !this._isSysSoalRow(s))
+        .sort((a, b) => a.nomor - b.nomor);
     } else {
       const isAdminPage = /(admin|login-admin)(\.html)?/i.test(window.location.pathname || '');
       const useCache = !isAdminPage && !(options && options.bypassCache);
@@ -2794,13 +2826,33 @@ const DB = {
         } catch (e) {}
       }
 
-      const { data, error } = await window.supabaseClient
-        .from('soal')
-        .select('*')
-        .eq('paket_soal_id', paketId)
-        .order('nomor', { ascending: true });
-      if (error) throw error;
-      const filtered = (data || []).filter(s => s.id !== this.GURU_SYS_ROW_ID && s.id !== this.MASTER_SYS_ROW_ID && s.id !== this.PAKET_SYS_ROW_ID && s.id !== this.SETTINGS_SYS_ROW_ID && s.id !== this.PENGAWAS_SYS_ROW_ID && s.opsi_a !== '__CBT_SYS_GURU__' && s.opsi_a !== '__CBT_SYS_MASTER__' && s.opsi_a !== '__CBT_SYS_PAKET__' && s.opsi_a !== '__CBT_SYS_SETTINGS__' && s.opsi_a !== '__CBT_SYS_PENGAWAS__' && s.nomor !== -999 && s.nomor !== -998 && s.nomor !== -997 && s.nomor !== -996 && s.nomor !== -995);
+      let filtered = [];
+      let primaryErr = null;
+      if (window.supabaseClient) {
+        try {
+          filtered = await this._fetchSoalByPaketFromClient(window.supabaseClient, paketId);
+        } catch (err) {
+          primaryErr = err;
+        }
+      }
+
+      // Jika di server utama kosong atau gagal, periksa shard lain agar soal yang tersinkron di server lain tetap terbaca
+      if (filtered.length === 0) {
+        const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
+        for (const sh of shards) {
+          if (!sh || !sh.client || sh.client === window.supabaseClient) continue;
+          try {
+            const altRows = await this._fetchSoalByPaketFromClient(sh.client, paketId);
+            if (altRows.length > 0) {
+              filtered = altRows;
+              primaryErr = null;
+              break;
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (primaryErr && filtered.length === 0) throw primaryErr;
 
       if (useCache && filtered.length > 0) {
         const entry = { ts: Date.now(), data: filtered };
@@ -3746,24 +3798,35 @@ const DB = {
   // -------------------------------------------------------------
   // EXTRA HELPERS (backup / bulk operations)
   // -------------------------------------------------------------
+  async _fetchAllSoalFromClient(client) {
+    const buildQuery = () => client.from('soal').select('*').order('nomor', { ascending: true }).order('id', { ascending: true });
+    let res = await this._fetchAllSupabasePages(buildQuery, 200, 100);
+    if (res.error) {
+      // Fallback ke halaman lebih kecil (50 baris) bila soal bergambar Base64 memicu timeout
+      res = await this._fetchAllSupabasePages(buildQuery, 50, 400);
+    }
+    return res;
+  },
+
   async getSoalList(options = {}) {
     if (this.isLocal()) {
       this.initLocalData();
       const list = JSON.parse(localStorage.getItem('CBT_LOCAL_SOAL')) || [];
-      return list.filter(s => s.id !== this.GURU_SYS_ROW_ID && s.id !== this.MASTER_SYS_ROW_ID && s.id !== this.PAKET_SYS_ROW_ID && s.id !== this.SETTINGS_SYS_ROW_ID && s.id !== this.PENGAWAS_SYS_ROW_ID && s.opsi_a !== '__CBT_SYS_GURU__' && s.opsi_a !== '__CBT_SYS_MASTER__' && s.opsi_a !== '__CBT_SYS_PAKET__' && s.opsi_a !== '__CBT_SYS_SETTINGS__' && s.opsi_a !== '__CBT_SYS_PENGAWAS__' && s.nomor !== -999 && s.nomor !== -998 && s.nomor !== -997 && s.nomor !== -996 && s.nomor !== -995);
+      return list.filter(s => !this._isSysSoalRow(s));
     } else {
       const shards = (window.getSupabaseShards && window.getSupabaseShards()) || [];
       const mergeAll = Boolean(options && options.forceAllShards) && shards.length > 1;
-      const isSys = (s) => !s || s.id === this.GURU_SYS_ROW_ID || s.id === this.MASTER_SYS_ROW_ID || s.id === this.PAKET_SYS_ROW_ID || s.id === this.SETTINGS_SYS_ROW_ID || s.id === this.PENGAWAS_SYS_ROW_ID || s.opsi_a === '__CBT_SYS_GURU__' || s.opsi_a === '__CBT_SYS_MASTER__' || s.opsi_a === '__CBT_SYS_PAKET__' || s.opsi_a === '__CBT_SYS_SETTINGS__' || s.opsi_a === '__CBT_SYS_PENGAWAS__' || (typeof s.nomor === 'number' && s.nomor <= -990);
+      const warnings = Array.isArray(options && options.warnings) ? options.warnings : null;
 
       if (mergeAll) {
         const results = await Promise.allSettled(shards.map(async (shard) => {
           if (!shard.client) return [];
-          const { data, error } = await this._fetchAllSupabasePages(() =>
-            shard.client.from('soal').select('*').order('nomor', { ascending: true }).order('id', { ascending: true })
-          );
-          if (error) return [];
-          return (data || []).filter(s => !isSys(s));
+          const { data, error } = await this._fetchAllSoalFromClient(shard.client);
+          const rows = Array.isArray(data) ? data.filter(s => !this._isSysSoalRow(s)) : [];
+          if (error && warnings) {
+            warnings.push(`${shard.name || 'Server'}: ${error.message || 'Gagal mengambil sebagian soal'} (terambil ${rows.length})`);
+          }
+          return rows;
         }));
         const byId = new Map();
         results.forEach(res => {
@@ -3776,15 +3839,16 @@ const DB = {
         return Array.from(byId.values()).sort((a, b) => (a.nomor || 0) - (b.nomor || 0));
       }
 
-      const { data, error } = await this._fetchAllSupabasePages(() =>
-        window.supabaseClient
-          .from('soal')
-          .select('*')
-          .order('nomor', { ascending: true })
-          .order('id', { ascending: true })
-      );
-      if (error) throw error;
-      return (data || []).filter(s => !isSys(s));
+      const { data, error } = await this._fetchAllSoalFromClient(window.supabaseClient);
+      const rows = Array.isArray(data) ? data.filter(s => !this._isSysSoalRow(s)) : [];
+      if (error) {
+        if (rows.length > 0 && warnings) {
+          warnings.push(`Server aktif: ${error.message || 'Sebagian soal gagal diambil'} (terambil ${rows.length})`);
+          return rows;
+        }
+        throw error;
+      }
+      return rows;
     }
   },
 
@@ -3946,7 +4010,27 @@ const DB = {
     ]);
 
     report(35, 'Mengambil seluruh Bank Soal dari server...');
-    const soal = await this.getSoalList({ forceAllShards: true }).catch(() => []);
+    const backupWarnings = [];
+    let soal = [];
+    try {
+      soal = await this.getSoalList({ forceAllShards: true, warnings: backupWarnings });
+    } catch (err) {
+      backupWarnings.push(`Gagal mengambil seluruh bank soal: ${err.message || 'Kesalahan server'}`);
+      soal = [];
+    }
+    if (soal.length === 0 && Array.isArray(paket) && paket.length > 0 && !this.isLocal() && !this.isPhp()) {
+      const byId = new Map();
+      for (const pk of paket) {
+        if (!pk || !pk.id) continue;
+        try {
+          const pkSoal = await this.getSoalByPaket(pk.id, { bypassCache: true });
+          (pkSoal || []).forEach(s => {
+            if (s && s.id && !byId.has(String(s.id))) byId.set(String(s.id), s);
+          });
+        } catch (e) {}
+      }
+      if (byId.size > 0) soal = Array.from(byId.values());
+    }
 
     report(55, 'Mengambil seluruh Data Peserta dari ke-5 server...');
     const pesertaRaw = await this.getPesertaList({ forceAllShards: true }).catch(() => []);
@@ -4036,6 +4120,7 @@ const DB = {
       timestamp: new Date().toISOString(),
       school: 'SMK Negeri 1 Lempuing',
       backend: this.isPhp() ? 'php' : (this.isLocal() ? 'local' : 'supabase-multi-shard'),
+      warnings: backupWarnings,
       shard_summary: shardSummary,
       data: {
         peserta,
@@ -4138,6 +4223,22 @@ const DB = {
 
     report(5, `Menghubungkan & mengautentikasi ${targetShards.length} server sekaligus...`);
     await this.ensureAllShardsAdminAuth();
+    this.clearSoalCache();
+
+    const shardReports = targetShards.map((sh, idx) => ({
+      shardIndex: idx,
+      id: sh.id || (idx + 1),
+      name: sh.name || `Server ${idx + 1}`,
+      planned: 0,
+      paketOk: 0,
+      soalOk: 0,
+      soalFail: 0,
+      pesertaOk: 0,
+      pesertaFail: 0,
+      hasilOk: 0,
+      jawabanOk: 0,
+      errors: []
+    }));
 
     // ---------------------------------------------------------
     // LANGKAH 1: SINKRONKAN MASTER DATA & PENGATURAN KE SEMUA SERVER (5 SERVER)
@@ -4162,7 +4263,7 @@ const DB = {
       const setArr = Array.isArray(backupData.pengaturan_ujian) ? backupData.pengaturan_ujian : [];
       const s0 = setArr[0] || null;
 
-      await Promise.allSettled(targetShards.map(async (sh) => {
+      const masterRes = await Promise.allSettled(targetShards.map(async (sh) => {
         await this.executeWithAdminAuth(sh.client, async (c) => {
           if (jurRows.length > 0) {
             if (opts.clearExisting) {
@@ -4244,6 +4345,11 @@ const DB = {
           }
         });
       }));
+      masterRes.forEach((r, idx) => {
+        if (r.status === 'rejected') {
+          shardReports[idx].errors.push(`Master: ${r.reason?.message || 'Gagal sinkron'}`);
+        }
+      });
     }
 
     // ---------------------------------------------------------
@@ -4272,12 +4378,37 @@ const DB = {
           });
         });
 
-      await Promise.allSettled(targetShards.map(async (sh) => {
+      const upsertSoalBatchWithFallback = async (c, batch) => {
+        try {
+          const { error: sErr } = await c.from('soal').upsert(batch, { onConflict: 'id' });
+          if (sErr) throw sErr;
+        } catch (err) {
+          const msg = ((err && err.message) || '') + ' ' + ((err && err.details) || '');
+          if (msg.includes('opsi_e')) {
+            const noOptE = batch.map(item => {
+              const copy = { ...item };
+              delete copy.opsi_e;
+              return copy;
+            });
+            const { error: e2 } = await c.from('soal').upsert(noOptE, { onConflict: 'id' });
+            if (e2) throw e2;
+          } else {
+            throw err;
+          }
+        }
+      };
+
+      const soalRes = await Promise.allSettled(targetShards.map(async (sh, shardIdx) => {
+        const rep = shardReports[shardIdx];
         await this.executeWithAdminAuth(sh.client, async (c) => {
           if (opts.clearExisting) {
-            // Hapus hanya soal asli (>= 0 / bukan baris registri sistem -999..-995) secara bertahap
+            // Hapus hanya soal asli (>= 0 / bukan baris registri sistem -999..-995) secara bertahap & terpaginasi
             try {
-              const { data: existingSoalIds } = await c.from('soal').select('id, nomor');
+              const { data: existingSoalIds } = await this._fetchAllSupabasePages(
+                () => c.from('soal').select('id, nomor').order('id', { ascending: true }),
+                1000,
+                40
+              );
               const delIds = (existingSoalIds || [])
                 .filter(row => row && row.id && !sysIds.includes(row.id) && (row.nomor === null || row.nomor >= 0))
                 .map(row => row.id);
@@ -4293,77 +4424,83 @@ const DB = {
 
           if (cleanPakets.length > 0) {
             for (const pkChunk of chunkArr(cleanPakets, 50)) {
-              const { error: pkErr } = await c.from('paket_soal').upsert(pkChunk, { onConflict: 'id' });
-              if (pkErr) throw pkErr;
+              try {
+                const { error: pkErr } = await c.from('paket_soal').upsert(pkChunk, { onConflict: 'id' });
+                if (pkErr) throw pkErr;
+                rep.paketOk += pkChunk.length;
+              } catch (pkChunkErr) {
+                for (const pkRow of pkChunk) {
+                  try {
+                    const { error: oneErr } = await c.from('paket_soal').upsert(pkRow, { onConflict: 'id' });
+                    if (oneErr) throw oneErr;
+                    rep.paketOk++;
+                  } catch (eOne) {
+                    rep.errors.push(`Paket "${pkRow.nama_paket}": ${eOne?.message || 'gagal'}`);
+                  }
+                }
+              }
             }
             try { await this._writePaketCatalogToSysRow(c, cleanPakets); } catch (e) {}
           }
 
-          // Cek paket yang tersedia di server ini untuk menjamin foreign key soal valid
-          const { data: existingPk } = await c.from('paket_soal').select('id');
+          // Cek paket yang tersedia di server ini (terpaginasi) untuk menjamin foreign key soal valid
+          const { data: existingPk } = await this._fetchAllSupabasePages(
+            () => c.from('paket_soal').select('id').order('id', { ascending: true }),
+            1000,
+            20
+          );
           const serverPkSet = new Set((existingPk || []).map(x => String(x.id)));
 
           if (soalList.length > 0) {
             const cleanSoal = soalList
               .filter(s => s && !sysIds.includes(s.id) && (s.nomor === null || s.nomor === undefined || s.nomor >= 0))
-              .map(s => {
-                const sid = s.id || this.uuidv4();
-                const row = {
-                  id: sid,
-                  paket_soal_id: (s.paket_soal_id && serverPkSet.has(String(s.paket_soal_id))) ? s.paket_soal_id : null,
-                  nomor: s.nomor !== undefined ? s.nomor : 1,
-                  pertanyaan: s.pertanyaan || '-',
-                  opsi_a: s.opsi_a || '-',
-                  opsi_b: s.opsi_b || '-',
-                  opsi_c: s.opsi_c !== undefined ? s.opsi_c : null,
-                  opsi_d: s.opsi_d !== undefined ? s.opsi_d : null,
-                  opsi_e: s.opsi_e !== undefined ? s.opsi_e : null,
-                  jawaban_benar: s.jawaban_benar || 'A',
-                  bobot: parseInt(s.bobot || 1) || 1,
-                  gambar: s.gambar || null
-                };
-                return row;
-              });
+              .map(s => ({
+                id: s.id || this.uuidv4(),
+                paket_soal_id: (s.paket_soal_id && serverPkSet.has(String(s.paket_soal_id))) ? s.paket_soal_id : null,
+                nomor: s.nomor !== undefined ? s.nomor : 1,
+                pertanyaan: s.pertanyaan || '-',
+                opsi_a: s.opsi_a || '-',
+                opsi_b: s.opsi_b || '-',
+                opsi_c: s.opsi_c !== undefined ? s.opsi_c : null,
+                opsi_d: s.opsi_d !== undefined ? s.opsi_d : null,
+                opsi_e: s.opsi_e !== undefined ? s.opsi_e : null,
+                jawaban_benar: s.jawaban_benar || 'A',
+                bobot: parseInt(s.bobot || 1) || 1,
+                gambar: s.gambar || null
+              }));
 
-            // Chunk kecil (15 baris) agar aman bila terdapat soal bergambar Base64
-            for (const sBatch of chunkArr(cleanSoal, 15)) {
+            // Chunk kecil (10 baris) agar aman untuk soal bergambar Base64, dengan fallback per baris jika gagal
+            for (const sBatch of chunkArr(cleanSoal, 10)) {
               try {
-                const { error: sErr } = await c.from('soal').upsert(sBatch, { onConflict: 'id' });
-                if (sErr) throw sErr;
-              } catch (err) {
-                const msg = ((err && err.message) || '') + ' ' + ((err && err.details) || '');
-                if (msg.includes('opsi_e')) {
-                  const noOptE = sBatch.map(item => {
-                    const copy = { ...item };
-                    delete copy.opsi_e;
-                    return copy;
-                  });
-                  const { error: e2 } = await c.from('soal').upsert(noOptE, { onConflict: 'id' });
-                  if (e2) throw e2;
-                } else {
-                  throw err;
+                await upsertSoalBatchWithFallback(c, sBatch);
+                rep.soalOk += sBatch.length;
+              } catch (batchErr) {
+                for (const singleRow of sBatch) {
+                  try {
+                    await upsertSoalBatchWithFallback(c, [singleRow]);
+                    rep.soalOk++;
+                  } catch (rowErr) {
+                    rep.soalFail++;
+                    if (rep.errors.length < 10) {
+                      rep.errors.push(`Soal No.${singleRow.nomor}: ${rowErr?.message || batchErr?.message || 'gagal'}`);
+                    }
+                  }
                 }
               }
             }
           }
         });
       }));
+      soalRes.forEach((r, idx) => {
+        if (r.status === 'rejected') {
+          shardReports[idx].errors.push(`Bank Soal: ${r.reason?.message || 'Gagal sinkron'}`);
+        }
+      });
     }
 
     // ---------------------------------------------------------
     // LANGKAH 3: BAGI & PULIHKAN DATA PESERTA KE 5 SERVER SEKALIGUS
     // ---------------------------------------------------------
-    const shardReports = targetShards.map((sh, idx) => ({
-      shardIndex: idx,
-      id: sh.id || (idx + 1),
-      name: sh.name || `Server ${idx + 1}`,
-      planned: 0,
-      pesertaOk: 0,
-      pesertaFail: 0,
-      hasilOk: 0,
-      jawabanOk: 0,
-      errors: []
-    }));
 
     // Map usernameLower -> { pesertaId, shardIndex, client } untuk keperluan restore hasil & jawaban
     const restoredPesertaMap = new Map();
@@ -4620,6 +4757,7 @@ const DB = {
       }));
     }
 
+    this.clearSoalCache();
     report(100, 'Pemulihan & pembagian ke seluruh server selesai!');
     return { ok: true, shardReports, passwordStats };
   }
@@ -5019,22 +5157,38 @@ const DB_PHP = {
   },
 
   async restoreBackup(backupData, options = {}, onProgress = null) {
+    const opts = {
+      restoreMaster: options.restoreMaster !== false,
+      restoreBankSoal: options.restoreBankSoal !== false,
+      restorePeserta: options.restorePeserta !== false,
+      clearExisting: options.clearExisting !== false,
+      defaultPassword: String(options.defaultPassword || '123456').trim() || '123456'
+    };
     const report = (pct, msg) => {
       if (typeof onProgress === 'function') onProgress(pct, msg);
     };
-    report(20, 'Memulihkan bank soal & master ke server PHP/MySQL...');
-    await DB.api('restoreBackup', {
-      paket_soal: Array.isArray(backupData.paket_soal) ? backupData.paket_soal : null,
-      jurusan: Array.isArray(backupData.jurusan) ? backupData.jurusan : null,
-      kelas: Array.isArray(backupData.kelas) ? backupData.kelas : null,
-      soal: backupData.soal || [],
-      pengaturan: (backupData.pengaturan_ujian && backupData.pengaturan_ujian[0]) || null
-    });
+    let soalOk = 0;
+    let paketOk = 0;
+    if (opts.restoreMaster || opts.restoreBankSoal) {
+      report(20, 'Memulihkan data terpilih ke server PHP/MySQL...');
+      const apiRes = await DB.api('restoreBackup', {
+        restore_master: opts.restoreMaster,
+        restore_bank_soal: opts.restoreBankSoal,
+        clear_existing: opts.clearExisting,
+        paket_soal: opts.restoreBankSoal && Array.isArray(backupData.paket_soal) ? backupData.paket_soal : null,
+        jurusan: opts.restoreMaster && Array.isArray(backupData.jurusan) ? backupData.jurusan : null,
+        kelas: opts.restoreMaster && Array.isArray(backupData.kelas) ? backupData.kelas : null,
+        soal: opts.restoreBankSoal ? (backupData.soal || []) : [],
+        pengaturan: opts.restoreMaster && backupData.pengaturan_ujian && backupData.pengaturan_ujian[0] ? backupData.pengaturan_ujian[0] : null
+      });
+      soalOk = Number(apiRes && apiRes.soal_ok) || 0;
+      paketOk = Number(apiRes && apiRes.paket_ok) || 0;
+    }
     let okCount = 0;
     let failCount = 0;
-    if (options.restorePeserta !== false && Array.isArray(backupData.peserta) && backupData.peserta.length > 0) {
+    if (opts.restorePeserta && Array.isArray(backupData.peserta) && backupData.peserta.length > 0) {
       report(55, `Memulihkan ${backupData.peserta.length} akun peserta...`);
-      const defPass = String(options.defaultPassword || '123456').trim() || '123456';
+      const defPass = opts.defaultPassword;
       for (const p of backupData.peserta) {
         try {
           const rawPlain = String(p.password_plain || p.password || '').trim();
@@ -5070,7 +5224,20 @@ const DB_PHP = {
       }
     }
     report(100, 'Pemulihan selesai.');
-    return { ok: true, shardReports: [{ id: 1, name: 'Server PHP + MySQL', pesertaOk: okCount, pesertaFail: failCount, hasilOk: 0 }] };
+    return {
+      ok: true,
+      shardReports: [{
+        id: 1,
+        name: 'Server PHP + MySQL',
+        paketOk,
+        soalOk,
+        soalFail: 0,
+        pesertaOk: okCount,
+        pesertaFail: failCount,
+        hasilOk: 0,
+        errors: []
+      }]
+    };
   },
 
   async loginAdmin(email, password) {

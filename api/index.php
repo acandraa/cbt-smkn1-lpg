@@ -1351,21 +1351,28 @@ try {
         // ---------------- BACKUP / RESTORE ----------------
         case 'restoreBackup': {
             requireAdmin();
+            $restoreMaster   = ($req['restore_master'] ?? true) !== false;
+            $restoreBankSoal = ($req['restore_bank_soal'] ?? true) !== false;
+            $clearExisting   = ($req['clear_existing'] ?? true) !== false;
             $paket   = $req['paket_soal'] ?? null;
             $jurusan = $req['jurusan'] ?? null;
             $kelas   = $req['kelas'] ?? null;
             $soal    = $req['soal'] ?? [];
             $set     = $req['pengaturan'] ?? null;
+            $paketOk = 0;
+            $soalOk  = 0;
             $pdo = db();
             $pdo->beginTransaction();
             try {
-                if (is_array($jurusan) && count($jurusan) > 0) {
+                if ($restoreMaster && is_array($jurusan) && count($jurusan) > 0) {
                     db()->exec("CREATE TABLE IF NOT EXISTS jurusan (
                         id CHAR(36) NOT NULL PRIMARY KEY,
                         nama_jurusan VARCHAR(100) NOT NULL UNIQUE,
                         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-                    exec_sql('DELETE FROM jurusan');
+                    if ($clearExisting) {
+                        exec_sql('DELETE FROM jurusan');
+                    }
                     foreach ($jurusan as $j) {
                         $nm = strtoupper(trim((string)($j['nama_jurusan'] ?? $j['nama'] ?? $j['kode'] ?? '')));
                         if ($nm !== '') {
@@ -1376,13 +1383,15 @@ try {
                         }
                     }
                 }
-                if (is_array($kelas) && count($kelas) > 0) {
+                if ($restoreMaster && is_array($kelas) && count($kelas) > 0) {
                     db()->exec("CREATE TABLE IF NOT EXISTS kelas (
                         id CHAR(36) NOT NULL PRIMARY KEY,
                         nama_kelas VARCHAR(50) NOT NULL UNIQUE,
                         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-                    exec_sql('DELETE FROM kelas');
+                    if ($clearExisting) {
+                        exec_sql('DELETE FROM kelas');
+                    }
                     foreach ($kelas as $k) {
                         $nm = strtoupper(trim((string)($k['nama_kelas'] ?? $k['nama'] ?? '')));
                         if ($nm !== '') {
@@ -1393,32 +1402,59 @@ try {
                         }
                     }
                 }
-                exec_sql('DELETE FROM soal');
-                if (is_array($paket)) {
-                    try { db()->query("SELECT kelas FROM paket_soal LIMIT 1"); }
-                    catch (Throwable $e) { db()->exec("ALTER TABLE paket_soal ADD COLUMN kelas VARCHAR(50) DEFAULT NULL AFTER jurusan"); }
+                if ($restoreBankSoal) {
+                    if ($clearExisting) {
+                        exec_sql('DELETE FROM soal');
+                    }
+                    if (is_array($paket)) {
+                        try { db()->query("SELECT kelas FROM paket_soal LIMIT 1"); }
+                        catch (Throwable $e) { db()->exec("ALTER TABLE paket_soal ADD COLUMN kelas VARCHAR(50) DEFAULT NULL AFTER jurusan"); }
 
-                    exec_sql('DELETE FROM paket_soal');
-                    foreach ($paket as $p) {
-                        exec_sql('INSERT INTO paket_soal (id, nama_paket, jurusan, kelas, jadwal_mulai, jadwal_selesai, created_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())', [
-                            $p['id'] ?? uuidv4(),
-                            (string)($p['nama_paket'] ?? 'Paket Tanpa Nama'),
-                            emptyToNull($p['jurusan'] ?? null),
-                            emptyToNull($p['kelas'] ?? null),
-                            toDbDate($p['jadwal_mulai'] ?? null),
-                            toDbDate($p['jadwal_selesai'] ?? null),
-                        ]);
+                        if ($clearExisting) {
+                            exec_sql('DELETE FROM paket_soal');
+                        }
+                        foreach ($paket as $p) {
+                            exec_sql(
+                                'INSERT INTO paket_soal (id, nama_paket, jurusan, kelas, jadwal_mulai, jadwal_selesai, created_at)
+                                 VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
+                                 ON DUPLICATE KEY UPDATE
+                                   nama_paket = VALUES(nama_paket),
+                                   jurusan = VALUES(jurusan),
+                                   kelas = VALUES(kelas),
+                                   jadwal_mulai = VALUES(jadwal_mulai),
+                                   jadwal_selesai = VALUES(jadwal_selesai)',
+                                [
+                                    $p['id'] ?? uuidv4(),
+                                    (string)($p['nama_paket'] ?? 'Paket Tanpa Nama'),
+                                    emptyToNull($p['jurusan'] ?? null),
+                                    emptyToNull($p['kelas'] ?? null),
+                                    toDbDate($p['jadwal_mulai'] ?? null),
+                                    toDbDate($p['jadwal_selesai'] ?? null),
+                                ]
+                            );
+                            $paketOk++;
+                        }
+                    }
+                    foreach ((array)$soal as $s) {
+                        $row = soalPayload($s);
+                        // Lepaskan relasi bila paket tidak ada
+                        if ($row['paket_soal_id'] && !fetchOne('SELECT id FROM paket_soal WHERE id = ?', [$row['paket_soal_id']])) {
+                            $row['paket_soal_id'] = null;
+                        }
+                        $sid = !empty($s['id']) ? (string)$s['id'] : uuidv4();
+                        if ($clearExisting) {
+                            insertSoal($row, $sid);
+                        } else {
+                            $cols = array_keys($row);
+                            $updates = implode(', ', array_map(fn($c) => "`$c` = VALUES(`$c`)", $cols));
+                            $sql = 'INSERT INTO soal (id, ' . implode(', ', array_map(fn($c) => "`$c`", $cols)) . ', created_at) VALUES (?, '
+                                . implode(', ', array_fill(0, count($cols), '?')) . ', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE ' . $updates;
+                            exec_sql($sql, [$sid, ...array_values($row)]);
+                        }
+                        $soalOk++;
                     }
                 }
-                foreach ((array)$soal as $s) {
-                    $row = soalPayload($s);
-                    // Lepaskan relasi bila paket tidak ada
-                    if ($row['paket_soal_id'] && !fetchOne('SELECT id FROM paket_soal WHERE id = ?', [$row['paket_soal_id']])) {
-                        $row['paket_soal_id'] = null;
-                    }
-                    insertSoal($row, $s['id'] ?? null);
-                }
-                if (is_array($set)) {
+                if ($restoreMaster && is_array($set)) {
                     exec_sql(
                         'UPDATE pengaturan_ujian SET durasi_menit = ?, passing_grade = ?, updated_at = UTC_TIMESTAMP() WHERE id = 1',
                         [(int)($set['durasi_menit'] ?? 60), (float)($set['passing_grade'] ?? 60)]
@@ -1429,7 +1465,7 @@ try {
                 $pdo->rollBack();
                 throw $e;
             }
-            respond(['ok' => true]);
+            respond(['ok' => true, 'paket_ok' => $paketOk, 'soal_ok' => $soalOk]);
         }
 
         default:

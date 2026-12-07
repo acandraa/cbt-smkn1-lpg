@@ -595,6 +595,15 @@ async function refreshAllData() {
     } else {
       renderPaketList(allPaket);
     }
+    if (typeof hydrateAllPaketSoalCounts === 'function') {
+      hydrateAllPaketSoalCounts(true).catch(() => {});
+    }
+    if (activePaketId) {
+      const existsActive = allPaket.some(p => String(p.id) === String(activePaketId));
+      if (existsActive && typeof loadSoal === 'function') {
+        loadSoal().catch(() => {});
+      }
+    }
     renderJurusanTable();
     renderKelasTable();
     filterHasilList(true);
@@ -10327,12 +10336,19 @@ async function backupDatabaseData() {
     setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
 
     const d = backupObj.data || {};
+    const warnings = Array.isArray(backupObj.warnings) ? backupObj.warnings.filter(Boolean) : [];
     const sizeKb = (blob.size / 1024).toFixed(1);
     const sizeTxt = blob.size >= 1048576 ? `${(blob.size / 1048576).toFixed(2)} MB` : `${sizeKb} KB`;
+    const warnHtml = warnings.length > 0
+      ? `<div class="alert alert-warning text-start small mt-2 mb-0 py-2 px-3">
+           <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Peringatan saat mengambil data:</div>
+           <ul class="mb-0 ps-3">${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
+         </div>`
+      : '';
 
     Swal.fire({
-      icon: 'success',
-      title: 'Backup Lengkap Berhasil!',
+      icon: warnings.length > 0 ? 'warning' : 'success',
+      title: warnings.length > 0 ? 'Backup Selesai dengan Peringatan' : 'Backup Lengkap Berhasil!',
       html: `
         <div class="text-start small p-3 bg-light border rounded-3">
           <div><i class="bi bi-file-earmark-code text-warning me-1"></i> Ukuran File: <strong>${sizeTxt}</strong></div>
@@ -10346,6 +10362,7 @@ async function backupDatabaseData() {
             <div class="col-6">🏆 Hasil Ujian: <strong>${(d.hasil_ujian || []).length}</strong></div>
           </div>
         </div>
+        ${warnHtml}
       `
     });
   } catch (err) {
@@ -10542,27 +10559,42 @@ async function openRestoreAndDistributeModal(backupObj, modalTitle = 'Restore Ba
     const pStats = (res && res.passwordStats) ? res.passwordStats : null;
     const totalOk = reports.reduce((s, r) => s + (r.pesertaOk || 0), 0);
     const totalFail = reports.reduce((s, r) => s + (r.pesertaFail || 0), 0);
+    const totalSoalFail = reports.reduce((s, r) => s + (r.soalFail || 0), 0);
+    const allErrors = reports.flatMap(r => (Array.isArray(r.errors) ? r.errors.map(err => `${r.name}: ${err}`) : []));
+    const hasWarnings = totalSoalFail > 0 || (totalFail > 0 && totalOk === 0) || allErrors.length > 0;
 
-    let reportHtml = `<p class="small text-muted mb-2">Seluruh data terpilih telah dipulihkan &amp; disinkronkan ke <strong>${Math.max(1, reports.length)} server</strong> sekaligus.</p>`;
+    let reportHtml = `<p class="small text-muted mb-2">Seluruh data terpilih telah dipulihkan &amp; disinkronkan ke <strong>${Math.max(1, reports.length)} server</strong>.</p>`;
     if (pStats && restoreOptions.restorePeserta) {
       reportHtml += `<p class="small mb-2 text-muted">Password dipulihkan: <strong class="text-success">${pStats.fromPlain || 0} teks asli</strong>, <strong class="text-primary">${pStats.fromHash || 0} hash terjaga</strong>, <strong class="text-warning">${pStats.fromDefault || 0} cadangan</strong>.</p>`;
     }
-    if (reports.length > 0 && restoreOptions.restorePeserta) {
+    if (reports.length > 0 && (restoreOptions.restoreBankSoal || restoreOptions.restorePeserta || restoreOptions.restoreHasil)) {
       reportHtml += `
         <div class="table-responsive text-start small">
           <table class="table table-sm table-bordered mb-0">
             <thead class="table-light">
-              <tr><th>Server</th><th class="text-center">Peserta Masuk</th><th class="text-center">Hasil</th></tr>
+              <tr>
+                <th>Server</th>
+                ${restoreOptions.restoreBankSoal ? '<th class="text-center">Paket / Soal</th>' : ''}
+                ${restoreOptions.restorePeserta ? '<th class="text-center">Peserta Masuk</th>' : ''}
+                ${restoreOptions.restoreHasil ? '<th class="text-center">Hasil</th>' : ''}
+              </tr>
             </thead>
             <tbody>
               ${reports.map(r => `
                 <tr>
                   <td class="fw-semibold">${escapeHtml(r.name)}</td>
-                  <td class="text-center">
-                    <span class="badge bg-success">${r.pesertaOk || 0}</span>
-                    ${r.pesertaFail > 0 ? `<span class="badge bg-danger ms-1">${r.pesertaFail} gagal</span>` : ''}
-                  </td>
-                  <td class="text-center">${r.hasilOk || 0}</td>
+                  ${restoreOptions.restoreBankSoal ? `
+                    <td class="text-center">
+                      <span class="badge bg-info text-dark">${r.paketOk || 0} Pkt</span>
+                      <span class="badge bg-primary">${r.soalOk || 0} Soal</span>
+                      ${r.soalFail > 0 ? `<span class="badge bg-danger ms-1">${r.soalFail} gagal</span>` : ''}
+                    </td>` : ''}
+                  ${restoreOptions.restorePeserta ? `
+                    <td class="text-center">
+                      <span class="badge bg-success">${r.pesertaOk || 0}</span>
+                      ${r.pesertaFail > 0 ? `<span class="badge bg-danger ms-1">${r.pesertaFail} gagal</span>` : ''}
+                    </td>` : ''}
+                  ${restoreOptions.restoreHasil ? `<td class="text-center">${r.hasilOk || 0}</td>` : ''}
                 </tr>
               `).join('')}
             </tbody>
@@ -10570,10 +10602,19 @@ async function openRestoreAndDistributeModal(backupObj, modalTitle = 'Restore Ba
         </div>
       `;
     }
+    if (allErrors.length > 0) {
+      reportHtml += `
+        <div class="alert alert-warning text-start small mt-2 mb-0 py-2 px-3">
+          <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Catatan / Error Sebagian:</div>
+          <ul class="mb-0 ps-3">${allErrors.slice(0, 8).map(err => `<li>${escapeHtml(err)}</li>`).join('')}</ul>
+          ${allErrors.length > 8 ? `<div class="text-muted mt-1">...dan ${allErrors.length - 8} catatan lainnya.</div>` : ''}
+        </div>
+      `;
+    }
 
     Swal.fire({
-      icon: totalFail > 0 && totalOk === 0 ? 'warning' : 'success',
-      title: 'Pemulihan 5 Server Selesai!',
+      icon: hasWarnings ? 'warning' : 'success',
+      title: hasWarnings ? 'Pemulihan Selesai dengan Catatan' : 'Pemulihan 5 Server Selesai!',
       html: reportHtml
     });
     await refreshAllData();
